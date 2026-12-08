@@ -46,3 +46,13 @@ AGENTS.md
 CLAUDE.md
 CLAUDE.local.md
 .claude/
+
+# Presentation / deck generation (kept locally only)
+deckbuild/
+*.pptx
+*.ppt
+*.potx
+build_deck.*
+build_v*.js
+clear.js
+render.ps1
