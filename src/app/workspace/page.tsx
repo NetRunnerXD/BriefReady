@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { Wordmark } from "@/components/landing/Wordmark";
 import { ThemeSwitcher } from "@/components/theme/ThemeProvider";
-import { AnalysisResult, EditableProjectBrief } from "@/types/analysis";
+import { AnalysisResult } from "@/types/analysis";
 import {
   AdvancedChecklistTask,
   ProposedRequirementUpdate,
@@ -65,8 +65,8 @@ import {
   answerQuestion,
   deleteRequirement,
   recordDecision,
-  recountSummary,
   updateRequirement,
+  applyProposedUpdate,
 } from "@/lib/projects/workspace-actions";
 import {
   acceptClientAnswer,
@@ -93,6 +93,9 @@ import { ProjectIndex } from "@/components/workspace/ProjectIndex";
 import { NextStepBar } from "@/components/workspace/NextStepBar";
 import { SubTabs } from "@/components/workspace/SubTabs";
 import { ShareTimeline } from "@/components/workspace/ShareTimeline";
+import { AgentPanel } from "@/components/agent/AgentPanel";
+import { AgentStatusChip } from "@/components/agent/AgentStatusChip";
+import { useAgent } from "@/components/agent/useAgent";
 import { EvidencePanel } from "@/components/evidence-panel/EvidencePanel";
 import { AdvancedChecklistPanel } from "@/components/deliverables-checklist/AdvancedChecklistPanel";
 import { ChangeHistoryTab } from "@/components/history/ChangeHistoryTab";
@@ -310,6 +313,44 @@ export default function WorkspacePage() {
   const userId = account.status === "signed_in" ? account.user.id : null;
   const sync = useProjectSync({ userId, hydrated, projects, setProjects, onNotice: showFeedback });
 
+  // The clarification agent works on projects saved to the account. When it changes a project
+  // (applies the client's answers, publishes a link), a sync brings the change into this browser.
+  const agent = useAgent(userId ? activeProject.id : null, {
+    enabled: Boolean(userId) && hydrated,
+    onProjectChanged: () => void sync.syncNow(),
+  });
+  const agentRefreshRef = useRef(agent.refresh);
+  const syncNowRef = useRef(sync.syncNow);
+  useEffect(() => {
+    agentRefreshRef.current = agent.refresh;
+    syncNowRef.current = sync.syncNow;
+  }, [agent.refresh, sync.syncNow]);
+
+  // Projects the agent is watching. Their review link is checked on the server, so this browser
+  // leaves it alone: merging the same answers in both places would make a sync conflict.
+  const agentWatchingRef = useRef<Promise<Set<string>>>(Promise.resolve(new Set()));
+  useEffect(() => {
+    if (!hydrated || !userId) {
+      agentWatchingRef.current = Promise.resolve(new Set());
+      return;
+    }
+    agentWatchingRef.current = fetch("/api/agent/runs?open=1", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : { projectIds: [] }))
+      .then((json: { projectIds?: string[] }) => new Set(json.projectIds ?? []))
+      .catch(() => new Set<string>());
+  }, [hydrated, userId]);
+  const agentProjectId = agent.snapshot ? activeProject.id : null;
+  const agentWatching = agent.watching;
+  useEffect(() => {
+    if (!agentProjectId) return;
+    agentWatchingRef.current = agentWatchingRef.current.then((ids) => {
+      const next = new Set(ids);
+      if (agentWatching) next.add(agentProjectId);
+      else next.delete(agentProjectId);
+      return next;
+    });
+  }, [agentProjectId, agentWatching]);
+
   // Right after signing in, open the most recently edited project instead of a blank one.
   // Synced projects arrive a moment later, so keep watching until one with content shows up.
   const openRecentRef = useRef<boolean | null>(null);
@@ -408,6 +449,14 @@ export default function WorkspacePage() {
       const target = projectsRef.current.find((p) => p.id === projectId);
       const token = target?.shareToken;
       if (!target || !token) return;
+      if ((await agentWatchingRef.current).has(projectId)) {
+        // The agent checks this link on the server; a manual check asks it to look now.
+        if (manual) {
+          await agentRefreshRef.current({ check: true });
+          await syncNowRef.current();
+        }
+        return;
+      }
       if (manual) setReviewCheck(projectId, { checking: true, error: null });
       try {
         const res = await fetch(`/api/share/${encodeURIComponent(token)}`, { cache: "no-store" });
@@ -699,68 +748,9 @@ export default function WorkspacePage() {
   }, [hydrated, autoAnalyze, activeProject.requestText]);
 
   const handleApproveProposal = (proposal: ProposedRequirementUpdate) => {
-    updateActiveProject((proj) => {
-      if (!proj.analysis) return proj;
-      const now = new Date().toISOString();
-      const updatedReqs = proj.analysis.requirements.map((r) =>
-        r.id === proposal.targetRequirementId
-          ? {
-              ...r,
-              description: proposal.proposedDescription,
-              status: proposal.proposedStatus,
-              reason: proposal.rationale,
-              decisionHistory: [
-                ...(r.decisionHistory ?? []),
-                { timestamp: now, source: "manual" as const, change: `Client answer applied: ${proposal.rationale}` },
-              ],
-            }
-          : r
-      );
-
-      const updatedBrief: EditableProjectBrief | null = proj.editableBrief
-        ? {
-            ...proj.editableBrief,
-            scopeClarificationNotes: [
-              ...proj.editableBrief.scopeClarificationNotes,
-              {
-                id: `clar-${proposal.questionId}`,
-                text: `${proposal.targetTitle}: ${proposal.proposedDescription}`,
-                source: "user_added",
-              },
-            ],
-          }
-        : null;
-
-      const qState = proj.questionStates[proposal.questionId];
-
-      return {
-        ...proj,
-        analysis: recountSummary({
-          ...proj.analysis,
-          requirements: updatedReqs,
-          brief: updatedBrief ?? proj.analysis.brief,
-        }),
-        editableBrief: updatedBrief,
-        questionStates: {
-          ...proj.questionStates,
-          [proposal.questionId]: { ...qState, proposedUpdate: { ...proposal, status: "approved" } },
-        },
-        changeHistory: [
-          {
-            id: crypto.randomUUID(),
-            timestamp: now,
-            entityType: "requirement",
-            entityId: proposal.targetRequirementId ?? proposal.id,
-            entityLabel: proposal.targetTitle,
-            action: "approved",
-            updatedValue: proposal.proposedDescription,
-            source: "clarification_sync",
-            actor: "Project Owner",
-          },
-          ...proj.changeHistory,
-        ],
-      };
-    });
+    updateActiveProject((proj) =>
+      applyProposedUpdate(proj, proposal, { source: "clarification_sync", actor: "Project Owner" })
+    );
     showFeedback(
       "success",
       proposal.targetRequirementId ? `Updated "${proposal.targetTitle}".` : "Added the answer to the brief."
@@ -1035,6 +1025,11 @@ ${incoming}`;
                 )}
               </button>
             )}
+            <AgentStatusChip
+              run={agent.snapshot?.run ?? null}
+              pendingApprovals={agent.snapshot?.approvals.length ?? 0}
+              onClick={() => go("share")}
+            />
             <button
               type="button"
               onClick={() => setShowHistory(true)}
@@ -1513,6 +1508,18 @@ ${incoming}`;
 
             {section === "share" && analysis && (
               <div className="space-y-6">
+                {userId && (
+                  <AgentPanel
+                    agent={agent}
+                    canRun={!sync.localOnly.includes(activeProject.id) && Boolean(activeProject.requestText.trim())}
+                    cannotRunReason={
+                      sync.localOnly.includes(activeProject.id)
+                        ? "Move this project to your account to use the agent."
+                        : "Add the client's request first."
+                    }
+                    onBeforeStart={() => sync.syncNow()}
+                  />
+                )}
                 <ShareTimeline project={activeProject} />
                 {activeProject.shareToken && (
                   <ClientReviewPanel
