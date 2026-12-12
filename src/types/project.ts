@@ -10,6 +10,7 @@ import {
   SentEmailRecord,
   VoiceTurnEntry,
 } from "./analysis";
+import type { ProposalState } from "./proposal";
 
 export type ProjectStatus =
   | "draft"
@@ -308,4 +309,6 @@ export interface WorkspaceProject {
   /** Secret returned when the link was created; proves this browser/account may update or revoke it. */
   shareOwnerKey?: string;
   clientReview?: ClientReviewState;
+  /** Priced proposals and change orders built from the confirmed brief. */
+  proposal?: ProposalState;
 }
