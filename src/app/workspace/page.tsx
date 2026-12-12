@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Bell,
   BellRing,
+  Check,
   CheckCircle2,
   CircleCheck,
   ClipboardCheck,
@@ -16,6 +17,9 @@ import {
   HelpCircle,
   History,
   LayoutGrid,
+  Bot,
+  GraduationCap,
+  CircleHelp,
   ListChecks,
   Lock,
   Plus,
@@ -48,6 +52,7 @@ import {
   toStage,
   type NextStep,
   type Stage,
+  type StageInfo,
   type StageState,
 } from "@/lib/workspace/stages";
 import { dedupeQuestions, enrichAnalysis } from "@/lib/analysis/enrich";
@@ -93,7 +98,13 @@ import { ProjectIndex } from "@/components/workspace/ProjectIndex";
 import { NextStepBar } from "@/components/workspace/NextStepBar";
 import { SubTabs } from "@/components/workspace/SubTabs";
 import { ShareTimeline } from "@/components/workspace/ShareTimeline";
+import { projectDisplayName } from "@/lib/projects/display-name";
 import { AgentPanel } from "@/components/agent/AgentPanel";
+import { AgentSettings } from "@/components/agent/AgentSettings";
+import { AgentCallout } from "@/components/agent/AgentCallout";
+import { WorkspaceTour, buildTourSteps, tourDone } from "@/components/workspace/WorkspaceTour";
+import { SectionTour, availableSteps, sectionTourSeen, setSectionToursOff, type SpotStep } from "@/components/workspace/SectionTour";
+import { SECTION_TOURS, type SectionTourKey } from "@/components/workspace/section-tours";
 import { AgentStatusChip } from "@/components/agent/AgentStatusChip";
 import { useAgent } from "@/components/agent/useAgent";
 import { EvidencePanel } from "@/components/evidence-panel/EvidencePanel";
@@ -111,7 +122,8 @@ import {
   ClientReviewPanel,
   type ClientAlertData,
 } from "@/components/workspace/ClientReviewPanel";
-import { SectionIntro } from "@/components/workspace/parts";
+import { SectionIntro, scrollBehavior } from "@/components/workspace/parts";
+import { StagePager } from "@/components/workspace/StagePager";
 
 /** Projects analyzed before the richer analysis get next steps, key facts and links derived on load. */
 function upgradeProject(p: WorkspaceProject): WorkspaceProject {
@@ -165,13 +177,34 @@ const STATE_WORDS: Record<StageState, string> = {
   done: "done",
 };
 
+/** The short line under each stage in the stepper: what's waiting there, in plain words. */
+function stageStatusLine(stage: Stage, info: StageInfo): string {
+  if (info.state === "locked") return "Analyze a request first";
+  if (info.count > 0) return `${info.count} ${info.countLabel}`;
+  if (info.state === "waiting") return "Waiting for the client";
+  if (info.state === "needs_you") return stage === "request" ? "Paste the client's message" : "Needs you";
+  if (info.state === "done") {
+    if (stage === "request") return "Analyzed";
+    if (stage === "review") return "All requirements confirmed";
+    if (stage === "questions") return "All answered";
+    if (stage === "share") return "Client approved";
+    return "Approved";
+  }
+  if (stage === "questions") return "No questions yet";
+  if (stage === "brief") return "Ready to check";
+  if (stage === "share") return "Not shared yet";
+  return "";
+}
+
 export default function WorkspacePage() {
   const [projects, setProjects] = useState<WorkspaceProject[]>(() => [createEmptyProject()]);
   const [activeProjectId, setActiveProjectId] = useState<string>("initial-workspace-project");
   const [hydrated, setHydrated] = useState(false);
 
   const [section, setSection] = useState<Stage>("request");
-  const [view, setView] = useState<"stage" | "projects">("stage");
+  const [view, setView] = useState<"stage" | "projects" | "agent">("stage");
+  const [showTour, setShowTour] = useState(false);
+  const [spotTour, setSpotTour] = useState<{ key: SectionTourKey; steps: SpotStep[] } | null>(null);
   const [reviewView, setReviewView] = useState<ReviewView>("overview");
   const [briefView, setBriefView] = useState<BriefView>("brief");
   const [activeReqId, setActiveReqId] = useState<string | null>(null);
@@ -312,6 +345,57 @@ export default function WorkspacePage() {
   // Optional account: when signed in, projects also sync to the account in the background.
   const account = useAccount();
   const userId = account.status === "signed_in" ? account.user.id : null;
+
+  // First visit on this device: offer the tour once. Skipping or finishing it is remembered.
+  useEffect(() => {
+    if (!hydrated || tourDone()) return;
+    const t = setTimeout(() => setShowTour(true), 600);
+    return () => clearTimeout(t);
+  }, [hydrated]);
+
+  // Which page-level tour fits what's on screen: one per stage, sub-tab, the agent and projects.
+  const sectionTourKey: SectionTourKey | null =
+    view === "projects"
+      ? "projects"
+      : view === "agent"
+        ? userId
+          ? "agent"
+          : null
+        : section === "request"
+          ? "request"
+          : !analysis
+            ? null
+            : section === "review"
+              ? reviewView === "overview"
+                ? "review-overview"
+                : "review-requirements"
+              : section === "brief"
+                ? (`brief-${briefView}` as SectionTourKey)
+                : section;
+
+  const startSectionTour = useCallback((key: SectionTourKey) => {
+    const steps = availableSteps(SECTION_TOURS[key]);
+    if (steps.length > 0) setSpotTour({ key, steps });
+  }, []);
+
+  // The first time someone opens a section, walk them through it (after the welcome tour).
+  useEffect(() => {
+    if (!hydrated || showTour || spotTour || !sectionTourKey || isLoading) return;
+    if (!tourDone() || sectionTourSeen(sectionTourKey)) return;
+    const t = setTimeout(() => startSectionTour(sectionTourKey), 900);
+    return () => clearTimeout(t);
+  }, [hydrated, showTour, spotTour, sectionTourKey, isLoading, startSectionTour]);
+
+  const tourButton = sectionTourKey ? (
+    <button
+      type="button"
+      onClick={() => startSectionTour(sectionTourKey)}
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rule px-3 text-[13px] font-semibold text-graphite hover:bg-sunk hover:text-ink"
+    >
+      <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+      Tour this page
+    </button>
+  ) : null;
   const sync = useProjectSync({ userId, hydrated, projects, setProjects, onNotice: showFeedback });
 
   // The clarification agent works on projects saved to the account. When it changes a project
@@ -322,10 +406,12 @@ export default function WorkspacePage() {
   });
   const agentRefreshRef = useRef(agent.refresh);
   const syncNowRef = useRef(sync.syncNow);
+  const activeProjectRef = useRef(activeProject.id);
   useEffect(() => {
     agentRefreshRef.current = agent.refresh;
     syncNowRef.current = sync.syncNow;
-  }, [agent.refresh, sync.syncNow]);
+    activeProjectRef.current = activeProject.id;
+  }, [agent.refresh, sync.syncNow, activeProject.id]);
 
   // Projects the agent is watching. Their review link is checked on the server, so this browser
   // leaves it alone: merging the same answers in both places would make a sync conflict.
@@ -451,11 +537,10 @@ export default function WorkspacePage() {
       const token = target?.shareToken;
       if (!target || !token) return;
       if ((await agentWatchingRef.current).has(projectId)) {
-        // The agent checks this link on the server; a manual check asks it to look now.
-        if (manual) {
-          await agentRefreshRef.current({ check: true });
-          await syncNowRef.current();
-        }
+        // The agent checks this link on the server. While the workspace is open, ask it to look
+        // now (the server limits how often), then pull in whatever it recorded.
+        if (projectId === activeProjectRef.current) await agentRefreshRef.current({ check: true });
+        await syncNowRef.current();
         return;
       }
       if (manual) setReviewCheck(projectId, { checking: true, error: null });
@@ -899,6 +984,19 @@ ${incoming}`;
 
   const commands: CommandItem[] = [
     { id: "cmd-projects", label: "All projects", category: "Projects", onSelect: () => setView("projects") },
+    { id: "cmd-tour", label: "Getting started tour", category: "Help", onSelect: () => setShowTour(true) },
+    ...(sectionTourKey
+      ? [{ id: "cmd-page-tour", label: "Tour this page", category: "Help", onSelect: () => startSectionTour(sectionTourKey) }]
+      : []),
+    {
+      id: "cmd-tips-on",
+      label: "Turn page tips back on",
+      category: "Help",
+      onSelect: () => {
+        setSectionToursOff(false);
+        showFeedback("success", "Page tips are on again.");
+      },
+    },
     { id: "cmd-new-proj", label: "New project", category: "Projects", onSelect: newProject },
     ...visibleProjects
       .filter((p) => p.id !== activeProject.id)
@@ -1026,11 +1124,13 @@ ${incoming}`;
                 )}
               </button>
             )}
-            <AgentStatusChip
-              run={agent.snapshot?.run ?? null}
-              pendingApprovals={agent.snapshot?.approvals.length ?? 0}
-              onClick={() => go("share")}
-            />
+            {userId && agent.snapshot?.enabled && (
+              <AgentStatusChip
+                run={agent.snapshot.run}
+                pendingApprovals={agent.snapshot.approvals.length}
+                onClick={() => setView("agent")}
+              />
+            )}
             <button
               type="button"
               onClick={() => setShowHistory(true)}
@@ -1087,65 +1187,83 @@ ${incoming}`;
           className="sticky top-[57px] hidden h-[calc(100vh-57px)] w-60 shrink-0 flex-col border-r border-rule bg-surface p-3 md:flex"
         >
           <nav aria-label="Stages" className="flex-1">
-            <p className="mb-2 px-3 text-[14px] font-semibold text-graphite">Project stages</p>
-            <ol className="space-y-0.5">
+            <p className="mb-3 px-3 text-[14px] font-semibold text-graphite">Project stages</p>
+            <ol className="stage-steps">
               {NAV_ORDER.map((id, i) => {
-                const Icon = NAV_ICONS[id];
                 const active = view === "stage" && section === id;
                 const info = stageInfo[id];
                 const locked = info.state === "locked";
+                const line = stageStatusLine(id, info);
                 const words = [info.count > 0 ? `${info.count} ${info.countLabel}` : "", STATE_WORDS[info.state]]
                   .filter(Boolean)
                   .join(", ");
                 return (
-                  <li key={id}>
+                  <li key={id} className="stage-step" data-state={info.state} data-active={active ? "" : undefined}>
                     <button
                       type="button"
                       onClick={() => go(id)}
                       disabled={locked}
                       aria-current={active ? "step" : undefined}
-                      title={locked ? "Analyze a request first" : undefined}
                       className={cn(
-                        "relative flex w-full items-center justify-between gap-2 rounded-[var(--radius-control)] px-3 py-2.5 text-[15px] font-medium transition-colors",
-                        active
-                          ? "bg-sunk text-ink before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-full before:bg-ink"
-                          : locked
-                            ? "cursor-not-allowed text-graphite/80"
-                            : "text-graphite hover:bg-sunk hover:text-ink"
+                        "group relative flex w-full items-start gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left transition-colors",
+                        active ? "bg-sunk" : locked ? "cursor-not-allowed" : "hover:bg-sunk"
                       )}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>
-                          <span className="sr-only">Stage {i + 1}: </span>
-                          {STAGE_LABELS[id]}
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "stage-node relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[13px] font-semibold tabular-nums transition-colors",
+                          active
+                            ? "border-ink bg-ink text-paper"
+                            : info.state === "done"
+                              ? "border-confirmed bg-confirmed-wash text-confirmed"
+                              : locked
+                                ? "border-rule bg-surface text-graphite/70"
+                                : "border-rule-strong bg-surface text-ink"
+                        )}
+                      >
+                        {info.state === "done" && !active ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span
+                            className={cn(
+                              "text-[15px] font-medium",
+                              active ? "font-semibold text-ink" : locked ? "text-graphite/80" : "text-ink"
+                            )}
+                          >
+                            <span className="sr-only">Stage {i + 1}: </span>
+                            {STAGE_LABELS[id]}
+                          </span>
+                          {info.count > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "rounded-full px-1.5 text-[13px] leading-5 font-semibold tabular-nums",
+                                info.state === "needs_you" ? "bg-ink text-paper" : "bg-paper text-ink ring-1 ring-rule"
+                              )}
+                            >
+                              {info.count}
+                            </span>
+                          )}
+                          {info.count === 0 && info.state === "waiting" && <StageStateIcon state="waiting" />}
+                        </span>
+                        <span
+                          className={cn(
+                            "mt-0.5 block truncate text-[13px]",
+                            info.state === "needs_you" && !active ? "text-ink/80" : "text-graphite"
+                          )}
+                          aria-hidden="true"
+                        >
+                          {line}
                         </span>
                         {words && <span className="sr-only">, {words}</span>}
                       </span>
-                      {info.count > 0 ? (
-                        <span
-                          aria-hidden="true"
-                          title={`${info.count} ${info.countLabel}`}
-                          className={cn(
-                            "rounded-full px-2 py-0.5 text-[14px] font-semibold tabular-nums",
-                            info.state === "needs_you" ? "bg-ink text-paper" : "bg-paper text-ink ring-1 ring-rule"
-                          )}
-                        >
-                          {info.count}
-                        </span>
-                      ) : (
-                        <StageStateIcon state={info.state} />
-                      )}
                     </button>
                   </li>
                 );
               })}
             </ol>
-            {!hasAnalysis && (
-              <p className="mt-4 px-3 text-[14px] leading-relaxed text-graphite">
-                Analyze a client request to unlock the other stages.
-              </p>
-            )}
           </nav>
 
           {showNextBar && (
@@ -1160,6 +1278,31 @@ ${incoming}`;
           )}
 
           <div className="space-y-1 border-t border-rule pt-3">
+            {userId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setView("agent");
+                  window.scrollTo({ top: 0 });
+                }}
+                aria-current={view === "agent" ? "page" : undefined}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2 text-[15px] font-medium",
+                  view === "agent" ? "bg-sunk text-ink" : "text-graphite hover:bg-sunk hover:text-ink"
+                )}
+              >
+                <Bot className="h-4 w-4" aria-hidden="true" />
+                AI agent
+                {(agent.snapshot?.approvals.length ?? 0) > 0 ? (
+                  <span className="ml-auto min-w-[20px] rounded-full bg-unclear px-1.5 text-center text-[12px] leading-[20px] font-bold tabular-nums text-surface">
+                    {agent.snapshot!.approvals.length}
+                    <span className="sr-only"> waiting for you</span>
+                  </span>
+                ) : agent.watching ? (
+                  <span className="ml-auto h-2 w-2 rounded-full bg-action" aria-label="running" />
+                ) : null}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setView("projects")}
@@ -1172,6 +1315,14 @@ ${incoming}`;
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
               All projects
               <span className="ml-auto text-[14px] tabular-nums">{visibleProjects.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTour(true)}
+              className="flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2 text-[15px] font-medium text-graphite hover:bg-sunk hover:text-ink"
+            >
+              <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              Getting started tour
             </button>
             <button
               type="button"
@@ -1192,8 +1343,47 @@ ${incoming}`;
             showNextBar ? "pb-48 md:pb-16" : "pb-28 md:pb-16"
           )}
         >
-          {view === "projects" ? (
+          {view === "agent" && userId ? (
+            <div key="agent" className="ws-enter mx-auto max-w-5xl space-y-6">
+              <header>
+                <div className="flex items-center justify-between gap-3">
+                  <h1 className="text-[24px] font-semibold text-ink">AI agent</h1>
+                  {tourButton}
+                </div>
+                <p className="mt-1 max-w-prose text-[15px] text-graphite">
+                  For {projectDisplayName(activeProject)}: the agent asks the client your open questions, watches for
+                  answers and suggests brief updates. You choose how much it does on its own.
+                </p>
+              </header>
+              <AgentPanel
+                agent={agent}
+                canRun={!sync.localOnly.includes(activeProject.id) && Boolean(activeProject.requestText.trim())}
+                cannotRunReason={
+                  sync.localOnly.includes(activeProject.id)
+                    ? "Move this project to your account to use the agent."
+                    : "Add the client's request first."
+                }
+                onBeforeStart={() => sync.syncNow()}
+              />
+              {agent.snapshot && (
+                <AgentSettings
+                  key={activeProject.id}
+                  policy={agent.snapshot.policy}
+                  project={activeProject}
+                  ownerName={account.status === "signed_in" ? account.user.name : ""}
+                  busy={agent.busy === "policy"}
+                  cannotSaveReason={
+                    sync.localOnly.includes(activeProject.id)
+                      ? "Move this project to your account to save settings."
+                      : undefined
+                  }
+                  onSave={agent.savePolicy}
+                />
+              )}
+            </div>
+          ) : view === "projects" ? (
             <div key="projects" className="ws-enter mx-auto max-w-5xl">
+              <div className="mb-2 flex justify-end">{tourButton}</div>
               <ProjectIndex
                 projects={visibleProjects}
                 activeId={activeProject.id}
@@ -1219,15 +1409,35 @@ ${incoming}`;
             key={`${activeProject.id}-${section}`}
             className={cn(
               "ws-enter mx-auto",
-              section === "review" && reviewView === "requirements" ? "max-w-7xl" : "max-w-5xl"
+              (section === "review" && reviewView === "requirements") || (section === "brief" && briefView === "brief")
+                ? "max-w-7xl"
+                : "max-w-5xl"
             )}
           >
             {section !== "request" && analysis && (
-              <SectionIntro title={intro[section].title}>{intro[section].text}</SectionIntro>
+              <SectionIntro title={intro[section].title} actions={tourButton}>
+                {intro[section].text}
+              </SectionIntro>
+            )}
+
+            {/* On other stages the agent speaks up only when something waits for the owner. */}
+            {userId && section !== "share" && agent.snapshot && agent.snapshot.approvals.length > 0 && (
+              <div className="mb-5">
+                <AgentCallout
+                  run={agent.snapshot.run}
+                  pendingApprovals={agent.snapshot.approvals.length}
+                  enabled={agent.snapshot.enabled}
+                  onOpen={() => {
+                    setView("agent");
+                    window.scrollTo({ top: 0 });
+                  }}
+                />
+              </div>
             )}
 
             {section === "request" && (
               <div className="mx-auto max-w-3xl space-y-4">
+                <div className="flex justify-end">{tourButton}</div>
                 {analysis && !isLoading && (
                   <div className="flex flex-col gap-2 rounded-[var(--radius-panel)] border border-rule bg-surface px-4 py-3 text-[15px] sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-graphite">
@@ -1516,16 +1726,15 @@ ${incoming}`;
 
             {section === "share" && analysis && (
               <div className="space-y-6">
-                {userId && (
-                  <AgentPanel
-                    agent={agent}
-                    canRun={!sync.localOnly.includes(activeProject.id) && Boolean(activeProject.requestText.trim())}
-                    cannotRunReason={
-                      sync.localOnly.includes(activeProject.id)
-                        ? "Move this project to your account to use the agent."
-                        : "Add the client's request first."
-                    }
-                    onBeforeStart={() => sync.syncNow()}
+                {userId && agent.snapshot && (
+                  <AgentCallout
+                    run={agent.snapshot.run}
+                    pendingApprovals={agent.snapshot.approvals.length}
+                    enabled={agent.snapshot.enabled}
+                    onOpen={() => {
+                      setView("agent");
+                      window.scrollTo({ top: 0 });
+                    }}
                   />
                 )}
                 <ShareTimeline project={activeProject} />
@@ -1568,10 +1777,20 @@ ${incoming}`;
                   onRevokeShare={() =>
                     updateActiveProject((p) => ({ ...p, shareToken: undefined, shareOwnerKey: undefined }))
                   }
-                  checkingReview={reviewCheck.checking}
-                  onCheckReview={() => void syncClientReview(activeProject.id, { manual: true })}
                 />
               </div>
+            )}
+
+            {hasAnalysis && !isLoading && (
+              <StagePager
+                current={section}
+                stageInfo={stageInfo}
+                onGo={(id) => {
+                  go(id);
+                  document.getElementById("workspace-main")?.focus({ preventScroll: true });
+                  window.scrollTo({ top: 0, behavior: scrollBehavior() });
+                }}
+              />
             )}
           </div>
           )}
@@ -1693,6 +1912,16 @@ ${incoming}`;
         analysisError={error}
       />
 
+      {spotTour && <SectionTour key={spotTour.key} tourKey={spotTour.key} steps={spotTour.steps} onClose={() => setSpotTour(null)} />}
+      {showTour && (
+        <WorkspaceTour
+          steps={buildTourSteps({ agent: Boolean(userId && agent.snapshot?.enabled) })}
+          onClose={() => setShowTour(false)}
+          onShowStage={(stage) => {
+            if (stage === "request" || hasAnalysis) go(stage);
+          }}
+        />
+      )}
       <HistoryDrawer open={showHistory} onClose={closeHistory}>
         <ChangeHistoryTab
           project={activeProject}
