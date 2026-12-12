@@ -11,7 +11,6 @@ import {
   FlaskConical,
   Link2,
   Loader2,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -38,8 +37,6 @@ interface ExportShareTabProps {
   /** Forgets the link locally after it was revoked on the server. */
   onRevokeShare: () => void;
   /** Pulls the client's latest responses into the workspace. */
-  onCheckReview: () => void;
-  checkingReview: boolean;
 }
 
 export function ExportShareTab({
@@ -47,8 +44,6 @@ export function ExportShareTab({
   onUpdateDevPrep,
   onUpdateShareToken,
   onRevokeShare,
-  onCheckReview,
-  checkingReview,
 }: ExportShareTabProps) {
   const [scope, setScope] = useState<ExportScope>("complete_srs");
   const [format, setFormat] = useState<ExportFormat>("markdown");
@@ -56,6 +51,8 @@ export function ExportShareTab({
   const [sharing, setSharing] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shareUrlRef = useRef<HTMLSpanElement>(null);
@@ -97,7 +94,7 @@ export function ExportShareTab({
     } else if (format === "pdf") {
       const ok = openPrintablePDFView(project, scope);
       if (!ok) {
-        setStatusMessage("Popup blocked — please allow popups to print/save PDF.");
+        setExportMessage("Your browser blocked the print window. Allow pop-ups for this site, then try again.");
       }
     }
   };
@@ -119,8 +116,10 @@ export function ExportShareTab({
       if (res.ok) {
         onUpdateDevPrep(json.userStories ?? [], json.testCases ?? []);
         setStatusMessage(
-          `Generated ${json.userStories?.length ?? 0} user stories and ${json.testCases?.length ?? 0} test cases (${json.mode}).`
+          `Made ${json.userStories?.length ?? 0} user stories and ${json.testCases?.length ?? 0} test cases.`
         );
+      } else {
+        setStatusMessage(typeof json?.error === "string" ? json.error : "Couldn't make them. Try again.");
       }
     } finally {
       setGeneratingDevPrep(false);
@@ -129,7 +128,7 @@ export function ExportShareTab({
 
   const handleCreateShareLink = async () => {
     setSharing(true);
-    setStatusMessage(null);
+    setLinkMessage(null);
     try {
       const res = await fetch("/api/share", {
         method: "POST",
@@ -147,12 +146,12 @@ export function ExportShareTab({
       });
       const json = await res.json();
       if (!res.ok) {
-        setStatusMessage(typeof json?.error === "string" ? json.error : "Couldn't create the review link. Try again.");
+        setLinkMessage(typeof json?.error === "string" ? json.error : "Couldn't create the review link. Try again.");
         return;
       }
       if (json.token) {
         onUpdateShareToken(json.token, json.ownerKey);
-        setStatusMessage(
+        setLinkMessage(
           project.shareToken && json.token !== project.shareToken
             ? "This link was replaced with a new, protected one. Send the client the new link below."
             : project.shareToken
@@ -169,7 +168,7 @@ export function ExportShareTab({
     if (!project.shareToken) return;
     if (typeof window !== "undefined" && !window.confirm("Revoke this review link? The client will no longer be able to open it.")) return;
     setRevoking(true);
-    setStatusMessage(null);
+    setLinkMessage(null);
     try {
       const res = await fetch(`/api/share/${encodeURIComponent(project.shareToken)}`, {
         method: "DELETE",
@@ -177,11 +176,11 @@ export function ExportShareTab({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setStatusMessage(typeof json?.error === "string" ? json.error : "Couldn't revoke the link. Try again.");
+        setLinkMessage(typeof json?.error === "string" ? json.error : "Couldn't revoke the link. Try again.");
         return;
       }
       onRevokeShare();
-      setStatusMessage("Review link revoked.");
+      setLinkMessage("Review link revoked.");
     } finally {
       setRevoking(false);
     }
@@ -198,8 +197,14 @@ export function ExportShareTab({
               Client review link
             </h2>
             <p className="text-[14px] text-graphite">
-              Status: <strong>{projectStatusLabel(project.status)}</strong>. The client answers questions,
-              approves or asks for changes on one page. No account needed.
+              {project.shareToken ? (
+                <>
+                  Status: <strong>{projectStatusLabel(project.status)}</strong>. Send this link to your client. They
+                  answer your questions and approve the brief on one page, without an account.
+                </>
+              ) : (
+                "One link for your client to answer your questions and approve the brief. They don't need an account."
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -215,22 +220,9 @@ export function ExportShareTab({
                 <Link2 className="h-3.5 w-3.5" />
               )}
               {project.shareToken
-                ? "Refresh what the client sees"
+                ? "Update the client's page"
                 : "Create review link"}
             </button>
-            {project.shareToken && (
-              <button
-                type="button"
-                disabled={checkingReview}
-                onClick={onCheckReview}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong px-3 py-1.5 text-[14px] font-medium text-ink hover:bg-sunk"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${checkingReview ? "animate-spin" : ""}`}
-                />
-                Check for responses
-              </button>
-            )}
             {project.shareToken && (
               <button
                 type="button"
@@ -243,6 +235,19 @@ export function ExportShareTab({
             )}
           </div>
         </div>
+
+        {project.shareToken && (
+          <p className="mt-2 text-[13px] text-graphite">
+            Changed the brief since you shared it? Use <strong>Update the client&apos;s page</strong>. Their answers are
+            kept.
+          </p>
+        )}
+
+        {linkMessage && (
+          <p role="status" className="mt-3 text-[14px] font-medium text-action">
+            {linkMessage}
+          </p>
+        )}
 
         {shareUrl && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-rule bg-sunk p-3 text-[14px]">
@@ -286,7 +291,7 @@ export function ExportShareTab({
               Export the brief
             </h2>
             <p className="text-[14px] text-graphite">
-              For your records or a developer. Anything the client didn&apos;t say is marked as not stated, never
+              A copy for your records or a developer. Anything the client didn&apos;t say is marked as not stated, never
               made up.
             </p>
           </div>
@@ -328,6 +333,12 @@ export function ExportShareTab({
           </div>
         </div>
 
+        {exportMessage && (
+          <p role="alert" className="mt-3 text-[14px] font-medium text-missing">
+            {exportMessage}
+          </p>
+        )}
+
         <pre className="mt-4 max-h-64 overflow-auto rounded-xl border border-rule bg-sunk p-4 font-mono text-[14px] text-ink">
           {preview.markdown}
         </pre>
@@ -342,8 +353,7 @@ export function ExportShareTab({
               User stories and test cases
             </h2>
             <p className="text-[14px] text-graphite">
-              Convert approved requirements into development-ready user stories
-              and QA test scenarios.
+              Turn the requirements into user stories and test cases your developers can work from.
             </p>
           </div>
           <button
@@ -355,7 +365,7 @@ export function ExportShareTab({
             {generatingDevPrep ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : null}
-            Generate stories and test cases
+            {project.userStories.length > 0 ? "Make them again" : "Make stories and test cases"}
           </button>
         </div>
 
@@ -368,11 +378,11 @@ export function ExportShareTab({
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
             <h3 className="text-[14px] font-semibold text-graphite">
-              User Stories ({project.userStories.length})
+              User stories ({project.userStories.length})
             </h3>
             {project.userStories.length === 0 ? (
               <p className="text-[14px] text-graphite">
-                No user stories generated yet.
+                None yet.
               </p>
             ) : (
               project.userStories.map((story) => (
@@ -421,11 +431,11 @@ export function ExportShareTab({
 
           <div className="space-y-2">
             <h3 className="text-[14px] font-semibold text-graphite">
-              Test Cases ({project.testCases.length})
+              Test cases ({project.testCases.length})
             </h3>
             {project.testCases.length === 0 ? (
               <p className="text-[14px] text-graphite">
-                No test cases generated yet.
+                None yet.
               </p>
             ) : (
               project.testCases.map((tc) => (

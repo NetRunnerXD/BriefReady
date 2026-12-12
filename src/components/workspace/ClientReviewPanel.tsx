@@ -59,9 +59,6 @@ export function ClientReviewPanel({
   const status = STATUS[project.status];
   const reviewer = review?.reviewerName?.trim() || "The client";
 
-  const decisions = Object.values(review?.decisions ?? {});
-  const approvedCount = decisions.filter((d) => d.decision === "approved").length;
-  const clientAnswers = Object.values(project.questionStates).filter((s) => s.answeredBy === "client").length;
   const pickIds = Object.values(project.questionStates)
     .filter((s) => s.clientAnswer)
     .map((s) => s.questionId);
@@ -91,7 +88,7 @@ export function ClientReviewPanel({
           <p className="mt-1 text-[14px] text-graphite" aria-live="polite">
             {review?.clientUpdatedAt
               ? `${reviewer} last responded ${timeAgo(review.clientUpdatedAt)}.`
-              : "No response yet. Responses show up here on their own."}
+              : "No answers yet. They appear here on their own."}
             {review?.syncedAt && ` Checked ${timeAgo(review.syncedAt)}.`}
           </p>
           {error && <p className="mt-1 text-[14px] font-medium text-missing">{error}</p>}
@@ -110,17 +107,6 @@ export function ClientReviewPanel({
         </div>
       </div>
 
-      {(clientAnswers > 0 || approvedCount > 0) && (
-        <p className="mt-3 text-[14px] text-ink">
-          {[
-            clientAnswers > 0 && `${clientAnswers} question${clientAnswers === 1 ? "" : "s"} answered by the client`,
-            approvedCount > 0 && `${approvedCount} requirement${approvedCount === 1 ? "" : "s"} approved`,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          .
-        </p>
-      )}
       {pickIds.length > 0 && (
         <p className="mt-2 text-[14px] text-ink">
           The client answered {pickIds.length === 1 ? "1 question" : `${pickIds.length} questions`} differently from
