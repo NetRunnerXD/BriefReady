@@ -1,0 +1,13 @@
+# Gradle and Android Studio output
+.gradle/
+build/
+.kotlin/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+# Signing keys never go in the repo
+*.jks
+*.keystore
