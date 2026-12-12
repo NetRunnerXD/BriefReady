@@ -52,6 +52,17 @@ export function ensureIndexes(): Promise<void> {
       db.collection("projects").createIndex({ userId: 1, updatedAt: -1 }),
       db.collection("shareReviews").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection("shareReviews").createIndex({ ownerId: 1 }),
+      // Agent: one open run per project, the job queue's scan, and the audit log.
+      db
+        .collection("agent_runs")
+        .createIndex({ userId: 1, projectId: 1 }, { unique: true, partialFilterExpression: { open: true }, name: "agent_one_open_run" }),
+      db.collection("agent_runs").createIndex({ status: 1, nextRunAt: 1 }),
+      db.collection("agent_runs").createIndex({ userId: 1, createdAt: -1 }),
+      db.collection("agent_events").createIndex({ runId: 1, seq: 1 }, { unique: true }),
+      db.collection("agent_events").createIndex({ userId: 1, projectId: 1, at: -1 }),
+      db.collection("agent_approvals").createIndex({ userId: 1, status: 1, createdAt: -1 }),
+      db.collection("agent_approvals").createIndex({ status: 1, expiresAt: 1 }),
+      db.collection("agent_sends").createIndex({ userId: 1, at: -1 }),
     ]).then(
       () => undefined,
       (err) => {

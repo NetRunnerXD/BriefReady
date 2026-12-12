@@ -1,0 +1,109 @@
+import "server-only";
+import crypto from "crypto";
+import { getProject, putProject } from "@/lib/db/projects";
+import { mongoAgentStore } from "@/lib/db/agent";
+import { getShareRecord, saveSharedReview } from "@/lib/share/store";
+import { buildPublishedPayload } from "@/lib/share/review-update";
+import { buildSharePayload } from "@/lib/share/payload";
+import { CreateShareSchema, hashOwnerKey, newOwnerKey, ownerKeyMatches } from "@/lib/share/schema";
+import { projectDisplayName } from "@/lib/projects/display-name";
+import { analyzeProjectRequestDetailed } from "@/lib/analysis/analyzer";
+import { isSystemMailConfigured } from "@/lib/email/system-mailer";
+import { stripHeaderBreaks } from "@/lib/email/headers";
+import type { ProjectRepository } from "@/lib/projects/workspace-actions";
+import type { AgentDeps, Mailer, OutgoingMail, ShareGateway } from "./ports";
+
+/**
+ * Wires the agent to the app: MongoDB for runs and projects, the share store for review
+ * links, the analyzer, and Resend for mail. Mail is a dry run unless AGENT_SEND_MODE=live
+ * and Resend is configured (RESEND_API_KEY, EMAIL_FROM).
+ */
+const projectRepository: ProjectRepository = {
+  get: (userId, projectId) => getProject(userId, projectId),
+  // Bump updatedAt so the owner's open workspace pulls the agent's change.
+  put: (userId, project, baseVersion) => putProject(userId, { ...project, updatedAt: new Date().toISOString() }, baseVersion),
+};
+
+const shareGateway: ShareGateway = {
+  async get(token) {
+    const record = await getShareRecord(token);
+    return record ? { payload: record.payload, expiresAt: record.expiresAt.toISOString() } : null;
+  },
+  async publish(userId, project) {
+    const record = project.shareToken ? await getShareRecord(project.shareToken) : null;
+    const owned =
+      Boolean(record) &&
+      (record!.ownerId === userId || ownerKeyMatches(project.shareOwnerKey, record!.ownerKeyHash));
+    const token = owned ? project.shareToken! : crypto.randomBytes(24).toString("hex");
+    const ownerKey = owned && project.shareOwnerKey && ownerKeyMatches(project.shareOwnerKey, record!.ownerKeyHash) ? project.shareOwnerKey : newOwnerKey();
+    const data = CreateShareSchema.parse({
+      projectId: project.id,
+      projectName: projectDisplayName(project),
+      projectDescription: (project.description ?? "").slice(0, 2000),
+      status: project.status === "changes_requested" ? "awaiting_review" : project.status,
+      ...buildSharePayload(project),
+    });
+    const payload = buildPublishedPayload(data, token, owned ? record!.payload : null);
+    await saveSharedReview(payload, { ownerId: userId, ownerKeyHash: hashOwnerKey(ownerKey), extendExpiry: true });
+    const saved = await getShareRecord(token);
+    return { token, ownerKey, expiresAt: (saved?.expiresAt ?? new Date()).toISOString() };
+  },
+};
+
+export function isLiveSendEnabled(): boolean {
+  return process.env.AGENT_SEND_MODE?.trim().toLowerCase() === "live" && isSystemMailConfigured();
+}
+
+const dryRunMailer: Mailer = {
+  mode: "dry_run",
+  async send() {
+    return { ok: true };
+  },
+};
+
+const resendMailer: Mailer = {
+  mode: "live",
+  async send(mail: OutgoingMail) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+          "Content-Type": "application/json",
+          // Resend drops a repeat with the same key, so a retry never sends twice.
+          "Idempotency-Key": mail.idempotencyKey.slice(0, 256),
+        },
+        body: JSON.stringify({
+          from: stripHeaderBreaks(process.env.EMAIL_FROM!),
+          to: [stripHeaderBreaks(mail.to)],
+          subject: stripHeaderBreaks(mail.subject),
+          text: mail.text,
+          ...(mail.replyTo ? { reply_to: stripHeaderBreaks(mail.replyTo) } : {}),
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) return { ok: false, reason: `the mail service answered ${res.status}` };
+      const json = (await res.json().catch(() => ({}))) as { id?: string };
+      return { ok: true, id: json.id };
+    } catch {
+      return { ok: false, reason: "the mail service couldn't be reached" };
+    }
+  },
+};
+
+export function getAppUrl(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000").trim();
+}
+
+export function getAgentDeps(): AgentDeps {
+  return {
+    store: mongoAgentStore,
+    projects: projectRepository,
+    share: shareGateway,
+    mailer: isLiveSendEnabled() ? resendMailer : dryRunMailer,
+    analyze: analyzeProjectRequestDetailed,
+    now: () => new Date().toISOString(),
+    appUrl: getAppUrl(),
+    env: process.env,
+  };
+}

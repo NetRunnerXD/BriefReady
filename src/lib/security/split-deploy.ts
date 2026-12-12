@@ -17,7 +17,8 @@ export const PROXY_SECRET_HEADER = "x-briefready-proxy-secret";
 export const CLIENT_IP_HEADER = "x-briefready-client-ip";
 
 /** Paths the backend answers without the shared secret (Render's health check). */
-export const PUBLIC_BACKEND_PATHS = new Set(["/api/health"]);
+// The agent's tick is called by a scheduler, not the frontend; it checks its own bearer secret.
+export const PUBLIC_BACKEND_PATHS = new Set(["/api/health", "/api/internal/jobs/tick"]);
 
 function cleanUrl(value: string | undefined): string | null {
   const v = value?.trim();
