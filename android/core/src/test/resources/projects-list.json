@@ -1,0 +1,25 @@
+{
+  "projects": [
+    {
+      "id": "2e3e9a6b-977c-4822-b948-6703cb5125ce",
+      "name": "We run a small bakery and need a website with a menu page…",
+      "description": "We run a small bakery and need a website with a menu page…: 3 confirmed requirements, 3 items to clarify, and 8 open questions for the client.",
+      "status": "changes_requested",
+      "updatedAt": "2026-12-11T12:33:29.342Z",
+      "counts": {
+        "requirements": 6,
+        "confirmed": 3,
+        "unclear": 3,
+        "missing": 0,
+        "questions": 8,
+        "openQuestions": 6
+      },
+      "review": {
+        "hasLink": true,
+        "reviewerName": "Priya",
+        "clientUpdatedAt": "2026-12-11T10:00:00.000Z",
+        "needsAttention": 3
+      }
+    }
+  ]
+}

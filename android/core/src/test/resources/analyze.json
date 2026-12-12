@@ -1,0 +1,652 @@
+{
+  "analysisMode": "fallback",
+  "providerLabel": "Heuristic Fallback Analyzer (Offline Mode)",
+  "fallbackReason": "No AI API key is configured on this server. Showing the offline (rule-based) analysis.",
+  "analyzedAt": "2026-12-11T12:33:36.325Z",
+  "originalRequest": "Hi! We run a small bakery and need a website with a menu page, an online ordering page and a contact form. It should look modern and load quickly. We'd like it live before the holidays. Budget is flexible.",
+  "projectTitle": "We run a small bakery and need a website with a menu page…",
+  "projectSummary": "We run a small bakery and need a website with a menu page…: 3 confirmed requirements, 3 items to clarify, and 8 open questions for the client.",
+  "summary": {
+    "totalRequirements": 6,
+    "confirmedCount": 3,
+    "unclearCount": 3,
+    "missingCount": 7,
+    "ambiguitiesCount": 2,
+    "highPriorityQuestionsCount": 3
+  },
+  "requirements": [
+    {
+      "id": "req-1",
+      "title": "Menu page",
+      "description": "Include a menu page in the website.",
+      "category": "Pages or screens",
+      "status": "confirmed",
+      "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+      "evidenceVerified": true,
+      "reason": "Explicitly listed as a required page or screen.",
+      "priority": "high",
+      "evidenceStart": 4,
+      "evidenceEnd": 106
+    },
+    {
+      "id": "req-2",
+      "title": "Contact form",
+      "description": "Visitors can submit inquiries through a contact form.",
+      "category": "Features and functionality",
+      "status": "confirmed",
+      "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+      "evidenceVerified": true,
+      "reason": "Explicitly requested functionality.",
+      "priority": "high",
+      "evidenceStart": 4,
+      "evidenceEnd": 106
+    },
+    {
+      "id": "req-3",
+      "title": "Payments / online ordering",
+      "description": "Users can complete payments or orders online.",
+      "category": "Features and functionality",
+      "status": "confirmed",
+      "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+      "evidenceVerified": true,
+      "reason": "Explicitly requested functionality.",
+      "priority": "high",
+      "evidenceStart": 4,
+      "evidenceEnd": 106
+    },
+    {
+      "id": "req-4",
+      "title": "Budget not specified",
+      "description": "The client called the budget flexible or open but gave no figure.",
+      "category": "Budget",
+      "status": "unclear",
+      "evidence": "Budget is flexible.",
+      "evidenceVerified": true,
+      "reason": "No amount was stated; a range is needed before estimating.",
+      "priority": "medium",
+      "evidenceStart": 186,
+      "evidenceEnd": 205
+    },
+    {
+      "id": "req-5",
+      "title": "Design direction (\"modern\")",
+      "description": "Client requested a \"modern\" design, which is subjective.",
+      "category": "Design requirements",
+      "status": "unclear",
+      "evidence": "modern",
+      "evidenceVerified": true,
+      "reason": "\"Modern\" is subjective and does not define a specific visual direction or layout style.",
+      "priority": "medium",
+      "evidenceStart": 122,
+      "evidenceEnd": 128
+    },
+    {
+      "id": "req-6",
+      "title": "Unspecified timeline (\"quickly\")",
+      "description": "Client wants delivery \"quickly\" without a specific date.",
+      "category": "Deadline and milestones",
+      "status": "unclear",
+      "evidence": "quickly",
+      "evidenceVerified": true,
+      "reason": "Urgency wording (\"quickly\" / \"ASAP\") does not establish a concrete target launch date or milestone schedule.",
+      "priority": "high",
+      "evidenceStart": 138,
+      "evidenceEnd": 145
+    }
+  ],
+  "ambiguities": [
+    {
+      "id": "amb-1",
+      "phrase": "modern",
+      "phraseVerified": true,
+      "issue": "\"Modern\" is subjective and does not define a specific visual direction or layout style.",
+      "clarification": "Define the preferred visual style (e.g., minimalist, editorial, bold, corporate) and share 2-3 reference sites.",
+      "question": "What does a \"modern\" design look like to you? Could you share 2-3 reference websites whose style you like?",
+      "priority": "medium"
+    },
+    {
+      "id": "amb-2",
+      "phrase": "quickly",
+      "phraseVerified": true,
+      "issue": "Urgency wording (\"quickly\" / \"ASAP\") does not establish a concrete target launch date or milestone schedule.",
+      "clarification": "Confirm the exact target launch date and whether there is a hard external deadline.",
+      "question": "What is your exact target launch date or deadline, and is it tied to a specific event?",
+      "priority": "high"
+    }
+  ],
+  "missingInformation": [
+    {
+      "id": "missing-1",
+      "field": "Exact deadline & milestones",
+      "reason": "Without a concrete target date, the work can't be planned or checked for feasibility.",
+      "question": "What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?",
+      "priority": "high"
+    },
+    {
+      "id": "missing-2",
+      "field": "Menu page structure & details",
+      "reason": "Menu complexity varies widely depending on whether prices, categories, dietary tags, or item descriptions are needed.",
+      "question": "Should the menu page display prices, product categories, descriptions, and dietary/allergen tags?",
+      "priority": "high"
+    },
+    {
+      "id": "missing-3",
+      "field": "Contact form behaviour & notifications",
+      "reason": "Form submissions require a destination (email notifications, database storage, or spam protection) to be functional.",
+      "question": "Where should contact form submissions be sent, and do you need automated email notifications or spam protection?",
+      "priority": "medium"
+    },
+    {
+      "id": "missing-4",
+      "field": "Hosting & deployment responsibility",
+      "reason": "Unclear ownership of domain, hosting, and deployment can delay launch and create unexpected costs.",
+      "question": "Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
+      "priority": "medium"
+    },
+    {
+      "id": "missing-5",
+      "field": "Written copy & remaining content",
+      "reason": "Copywriting delays are one of the most common causes of project overruns if ownership is not agreed upfront.",
+      "question": "Who will write and supply the website text (headings, descriptions, help text and legal pages)?",
+      "priority": "high"
+    },
+    {
+      "id": "missing-6",
+      "field": "Acceptance criteria",
+      "reason": "Without agreed acceptance criteria, both parties may have different definitions of 'done' at handoff.",
+      "question": "What specific criteria or sign-off checks will you use to confirm the project is ready for launch?",
+      "priority": "medium"
+    },
+    {
+      "id": "missing-7",
+      "field": "Budget range",
+      "reason": "Knowing the target budget helps align technical choices and scope priorities before estimating.",
+      "question": "Do you have an approximate budget range in mind for this initial version?",
+      "priority": "medium"
+    }
+  ],
+  "clarificationQuestions": [
+    {
+      "id": "q-missing-1",
+      "question": "What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?",
+      "priority": "high",
+      "impactArea": "Exact deadline & milestones",
+      "whyItMatters": "Without a concrete target date, the work can't be planned or checked for feasibility.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [],
+      "answerOptions": [
+        "Within 4 weeks",
+        "1–2 months",
+        "2–3 months",
+        "No fixed date"
+      ]
+    },
+    {
+      "id": "q-missing-2",
+      "question": "Should the menu page display prices, product categories, descriptions, and dietary/allergen tags?",
+      "priority": "high",
+      "impactArea": "Menu page structure & details",
+      "whyItMatters": "Menu complexity varies widely depending on whether prices, categories, dietary tags, or item descriptions are needed.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [
+        "req-1",
+        "req-2"
+      ],
+      "answerOptions": []
+    },
+    {
+      "id": "q-missing-5",
+      "question": "Who will write and supply the website text (headings, descriptions, help text and legal pages)?",
+      "priority": "high",
+      "impactArea": "Written copy & remaining content",
+      "whyItMatters": "Copywriting delays are one of the most common causes of project overruns if ownership is not agreed upfront.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [],
+      "answerOptions": [
+        "We will provide it",
+        "Please create it",
+        "A mix of both"
+      ]
+    },
+    {
+      "id": "q-missing-3",
+      "question": "Where should contact form submissions be sent, and do you need automated email notifications or spam protection?",
+      "priority": "medium",
+      "impactArea": "Contact form behaviour & notifications",
+      "whyItMatters": "Form submissions require a destination (email notifications, database storage, or spam protection) to be functional.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [
+        "req-1",
+        "req-2"
+      ],
+      "answerOptions": []
+    },
+    {
+      "id": "q-missing-4",
+      "question": "Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
+      "priority": "medium",
+      "impactArea": "Hosting & deployment responsibility",
+      "whyItMatters": "Unclear ownership of domain, hosting, and deployment can delay launch and create unexpected costs.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [],
+      "answerOptions": [
+        "We have hosting and a domain",
+        "Please set it all up",
+        "Not sure yet"
+      ]
+    },
+    {
+      "id": "q-missing-6",
+      "question": "What specific criteria or sign-off checks will you use to confirm the project is ready for launch?",
+      "priority": "medium",
+      "impactArea": "Acceptance criteria",
+      "whyItMatters": "Without agreed acceptance criteria, both parties may have different definitions of 'done' at handoff.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [],
+      "answerOptions": [
+        "A checklist we agree on up front",
+        "Our team tests and signs off",
+        "Measured targets (e.g. speed, uptime)"
+      ]
+    },
+    {
+      "id": "q-missing-7",
+      "question": "Do you have an approximate budget range in mind for this initial version?",
+      "priority": "medium",
+      "impactArea": "Budget range",
+      "whyItMatters": "Knowing the target budget helps align technical choices and scope priorities before estimating.",
+      "sourceType": "missing",
+      "relatedRequirementIds": [],
+      "answerOptions": [
+        "Under $3,000",
+        "$3,000–$10,000",
+        "$10,000+",
+        "Need a quote first"
+      ]
+    },
+    {
+      "id": "q-amb-1",
+      "question": "What does a \"modern\" design look like to you? Could you share 2-3 reference websites whose style you like?",
+      "priority": "medium",
+      "impactArea": "Scope & Clarity",
+      "whyItMatters": "\"Modern\" is subjective and does not define a specific visual direction or layout style.",
+      "sourceType": "ambiguity",
+      "relatedRequirementIds": [
+        "req-5"
+      ],
+      "answerOptions": [
+        "I'll send 2–3 reference sites",
+        "We have brand guidelines",
+        "Open to your suggestions"
+      ]
+    }
+  ],
+  "deliverables": {
+    "confirmed": [
+      {
+        "id": "del-1",
+        "title": "Menu page",
+        "description": "Designed and implemented menu page.",
+        "completed": false,
+        "notes": "",
+        "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+        "evidenceVerified": true,
+        "source": "extracted"
+      },
+      {
+        "id": "del-2",
+        "title": "Contact form",
+        "description": "Visitors can submit inquiries through a contact form.",
+        "completed": false,
+        "notes": "",
+        "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+        "evidenceVerified": true,
+        "source": "extracted"
+      },
+      {
+        "id": "del-3",
+        "title": "Payments / online ordering",
+        "description": "Users can complete payments or orders online.",
+        "completed": false,
+        "notes": "",
+        "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+        "evidenceVerified": true,
+        "source": "extracted"
+      }
+    ],
+    "needsClarification": []
+  },
+  "brief": {
+    "projectTitle": {
+      "value": "We run a small bakery and need a website with a menu page…",
+      "isConfirmed": true,
+      "source": "extracted",
+      "originalValue": "We run a small bakery and need a website with a menu page…"
+    },
+    "projectOverview": {
+      "value": "We run a small bakery and need a website with a menu page…: 3 confirmed requirements, 3 items to clarify, and 8 open questions for the client.",
+      "isConfirmed": true,
+      "source": "extracted",
+      "originalValue": "We run a small bakery and need a website with a menu page…: 3 confirmed requirements, 3 items to clarify, and 8 open questions for the client."
+    },
+    "confirmedObjectives": [],
+    "confirmedDeliverables": [
+      {
+        "id": "bdel-1",
+        "text": "Menu page: Designed and implemented menu page.",
+        "source": "extracted",
+        "originalText": "Menu page: Designed and implemented menu page."
+      },
+      {
+        "id": "bdel-2",
+        "text": "Contact form: Visitors can submit inquiries through a contact form.",
+        "source": "extracted",
+        "originalText": "Contact form: Visitors can submit inquiries through a contact form."
+      },
+      {
+        "id": "bdel-3",
+        "text": "Payments / online ordering: Users can complete payments or orders online.",
+        "source": "extracted",
+        "originalText": "Payments / online ordering: Users can complete payments or orders online."
+      }
+    ],
+    "confirmedFeatures": [
+      {
+        "id": "feat-1",
+        "text": "Menu page: Include a menu page in the website.",
+        "source": "extracted",
+        "originalText": "Menu page: Include a menu page in the website."
+      },
+      {
+        "id": "feat-2",
+        "text": "Contact form: Visitors can submit inquiries through a contact form.",
+        "source": "extracted",
+        "originalText": "Contact form: Visitors can submit inquiries through a contact form."
+      },
+      {
+        "id": "feat-3",
+        "text": "Payments / online ordering: Users can complete payments or orders online.",
+        "source": "extracted",
+        "originalText": "Payments / online ordering: Users can complete payments or orders online."
+      }
+    ],
+    "confirmedConstraints": [],
+    "confirmedTimeline": {
+      "value": "To be confirmed",
+      "isConfirmed": false,
+      "source": "to_be_confirmed",
+      "originalValue": "To be confirmed"
+    },
+    "confirmedResponsibilities": [],
+    "acceptanceCriteria": {
+      "value": "To be confirmed",
+      "isConfirmed": false,
+      "source": "to_be_confirmed",
+      "originalValue": "To be confirmed"
+    },
+    "openDecisions": [
+      {
+        "id": "open-1",
+        "text": "Exact deadline & milestones: What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?",
+        "source": "extracted",
+        "originalText": "Exact deadline & milestones: What is your target launch date, and are there interim milestones (e.g., design approval) we should hit?"
+      },
+      {
+        "id": "open-2",
+        "text": "Menu page structure & details: Should the menu page display prices, product categories, descriptions, and dietary/allergen tags?",
+        "source": "extracted",
+        "originalText": "Menu page structure & details: Should the menu page display prices, product categories, descriptions, and dietary/allergen tags?"
+      },
+      {
+        "id": "open-3",
+        "text": "Contact form behaviour & notifications: Where should contact form submissions be sent, and do you need automated email notifications or spam protection?",
+        "source": "extracted",
+        "originalText": "Contact form behaviour & notifications: Where should contact form submissions be sent, and do you need automated email notifications or spam protection?"
+      },
+      {
+        "id": "open-4",
+        "text": "Hosting & deployment responsibility: Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?",
+        "source": "extracted",
+        "originalText": "Hosting & deployment responsibility: Do you already have a domain and hosting provider, or should we handle deployment and hosting setup?"
+      },
+      {
+        "id": "open-5",
+        "text": "Written copy & remaining content: Who will write and supply the website text (headings, descriptions, help text and legal pages)?",
+        "source": "extracted",
+        "originalText": "Written copy & remaining content: Who will write and supply the website text (headings, descriptions, help text and legal pages)?"
+      },
+      {
+        "id": "open-6",
+        "text": "Acceptance criteria: What specific criteria or sign-off checks will you use to confirm the project is ready for launch?",
+        "source": "extracted",
+        "originalText": "Acceptance criteria: What specific criteria or sign-off checks will you use to confirm the project is ready for launch?"
+      },
+      {
+        "id": "open-7",
+        "text": "Budget range: Do you have an approximate budget range in mind for this initial version?",
+        "source": "extracted",
+        "originalText": "Budget range: Do you have an approximate budget range in mind for this initial version?"
+      }
+    ],
+    "scopeClarificationNotes": [
+      {
+        "id": "note-1",
+        "text": "\"modern\" — Define the preferred visual style (e.g., minimalist, editorial, bold, corporate) and share 2-3 reference sites.",
+        "source": "extracted",
+        "originalText": "\"modern\" — Define the preferred visual style (e.g., minimalist, editorial, bold, corporate) and share 2-3 reference sites."
+      },
+      {
+        "id": "note-2",
+        "text": "\"quickly\" — Confirm the exact target launch date and whether there is a hard external deadline.",
+        "source": "extracted",
+        "originalText": "\"quickly\" — Confirm the exact target launch date and whether there is a hard external deadline."
+      }
+    ]
+  },
+  "keyFacts": [
+    {
+      "id": "fact-1",
+      "label": "Project type",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    },
+    {
+      "id": "fact-2",
+      "label": "Target users",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    },
+    {
+      "id": "fact-3",
+      "label": "Business goal",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    },
+    {
+      "id": "fact-4",
+      "label": "Platforms and devices",
+      "value": null,
+      "status": "unclear",
+      "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+      "evidenceVerified": true
+    },
+    {
+      "id": "fact-5",
+      "label": "Pages or screens",
+      "value": "Include a menu page in the website.",
+      "status": "stated",
+      "evidence": "We run a small bakery and need a website with a menu page, an online ordering page and a contact form.",
+      "evidenceVerified": true
+    },
+    {
+      "id": "fact-6",
+      "label": "Timeline",
+      "value": "Client wants delivery \"quickly\" without a specific date.",
+      "status": "unclear",
+      "evidence": "quickly",
+      "evidenceVerified": true
+    },
+    {
+      "id": "fact-7",
+      "label": "Budget",
+      "value": "The client called the budget flexible or open but gave no figure.",
+      "status": "unclear",
+      "evidence": "Budget is flexible.",
+      "evidenceVerified": true
+    },
+    {
+      "id": "fact-8",
+      "label": "Content and assets",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    },
+    {
+      "id": "fact-9",
+      "label": "Integrations and payments",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    },
+    {
+      "id": "fact-10",
+      "label": "Hosting and domain",
+      "value": null,
+      "status": "not_stated",
+      "evidence": null,
+      "evidenceVerified": false
+    }
+  ],
+  "impliedNeeds": [
+    {
+      "id": "need-1",
+      "title": "Works well on phones",
+      "why": "Most visitors to small-business sites arrive on a phone.",
+      "question": "Should the site be designed to work well on phones as well as computers?"
+    },
+    {
+      "id": "need-2",
+      "title": "Hosting and a domain name",
+      "why": "The project needs somewhere to live and an address; someone has to own and pay for both.",
+      "question": "Do you already have a domain name and hosting, or should we set them up for you?"
+    },
+    {
+      "id": "need-3",
+      "title": "Privacy policy",
+      "why": "Collecting names or emails through a form usually requires a privacy notice.",
+      "question": "Do you have a privacy policy, or should one be included for the contact form?"
+    },
+    {
+      "id": "need-4",
+      "title": "A way to update content",
+      "why": "Menus, products and prices change; without an editor every change becomes a paid request.",
+      "question": "Will you want to update the menu, products or prices yourself after launch?"
+    }
+  ],
+  "risks": [
+    {
+      "id": "risk-1",
+      "title": "No agreed delivery date",
+      "detail": "Without a date, the client's idea of \"soon\" and your schedule can drift apart.",
+      "severity": "high",
+      "mitigation": "Agree a launch date and two or three review milestones before starting.",
+      "evidence": "quickly"
+    },
+    {
+      "id": "risk-2",
+      "title": "Budget not discussed",
+      "detail": "Scope can be quoted far above or below what the client expects to spend.",
+      "severity": "medium",
+      "mitigation": "Ask for a budget band, then quote a core scope with optional extras.",
+      "evidence": null
+    },
+    {
+      "id": "risk-3",
+      "title": "Subjective design expectations",
+      "detail": "Words like \"modern\" or \"attractive\" often lead to extra design rounds.",
+      "severity": "medium",
+      "mitigation": "Agree on reference sites and a fixed number of design revisions.",
+      "evidence": "modern"
+    },
+    {
+      "id": "risk-4",
+      "title": "Unclear who supplies content",
+      "detail": "Waiting on text and images is a common cause of launch delays.",
+      "severity": "medium",
+      "mitigation": "Agree who provides each piece of content and by when.",
+      "evidence": null
+    }
+  ],
+  "nextActions": [
+    {
+      "id": "act-1",
+      "title": "Send the 3 most important questions to the client",
+      "detail": "These block an accurate quote or schedule. Send them before estimating.",
+      "kind": "ask_client",
+      "priority": "high",
+      "questionIds": [
+        "q-missing-1",
+        "q-missing-2",
+        "q-missing-5"
+      ]
+    },
+    {
+      "id": "act-2",
+      "title": "Ask for 2–3 reference sites the client likes",
+      "detail": "Turns words like \"modern\" into something you can design and the client can approve.",
+      "kind": "prepare",
+      "priority": "medium",
+      "questionIds": [
+        "q-missing-1",
+        "q-amb-1"
+      ]
+    },
+    {
+      "id": "act-3",
+      "title": "Draft a sitemap with the pages and what goes on each",
+      "detail": "A one-page outline lets the client spot missing pages before you quote.",
+      "kind": "prepare",
+      "priority": "medium",
+      "questionIds": []
+    },
+    {
+      "id": "act-4",
+      "title": "Decide how you'll price it: fixed quote or phases",
+      "detail": "With timeline or budget still open, a phased quote limits your risk.",
+      "kind": "decide",
+      "priority": "medium",
+      "questionIds": []
+    },
+    {
+      "id": "act-5",
+      "title": "Follow up on the other 5 questions",
+      "detail": "Useful for the final scope; they can go in the same email or a second round.",
+      "kind": "ask_client",
+      "priority": "low",
+      "questionIds": [
+        "q-missing-3",
+        "q-missing-4",
+        "q-missing-6",
+        "q-missing-7",
+        "q-amb-1"
+      ]
+    },
+    {
+      "id": "act-6",
+      "title": "Share the brief with the client for sign-off",
+      "detail": "Once the answers are in, a signed-off brief protects both sides from scope creep.",
+      "kind": "plan",
+      "priority": "low",
+      "questionIds": []
+    }
+  ],
+  "fallbackCode": "no_key"
+}
