@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BriefReady</string>
+    <string name="share_target_label">Analyze in BriefReady</string>
+    <string name="channel_client_replies">Client replies</string>
+    <string name="channel_client_replies_description">When a client answers questions, approves or asks for changes on a review link.</string>
+</resources>

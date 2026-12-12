@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The web app's mark: a white "B" over a yellow highlighter stroke. 108dp canvas, art in the middle 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- highlighter stroke -->
+    <path
+        android:fillColor="#F6E27C"
+        android:pathData="M32,62.5C44,60.7 66,59.5 79,61.3L78.2,69.5C64,68 44,68.8 32.3,70.3Z" />
+    <!-- "B" -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,36h14.5c6.6,0 10.5,3.2 10.5,8.2c0,3.4 -2,5.8 -5,6.8c3.8,0.9 6.4,3.7 6.4,7.6c0,5.6 -4.3,9.4 -11.6,9.4H42V36zM49,41.6v8.2h6.2c3,0 4.6,-1.5 4.6,-4.1s-1.6,-4.1 -4.6,-4.1H49zM49,55.2v7.2h7c3.1,0 4.9,-1.3 4.9,-3.6s-1.8,-3.6 -4.9,-3.6H49z" />
+</vector>
