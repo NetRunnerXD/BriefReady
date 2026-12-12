@@ -1,9 +1,9 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/server";
 import { guardJsonRequest, isForeignOrigin } from "@/lib/security/guard";
 import { deleteSharedReview, getShareRecord, saveSharedReview } from "@/lib/share/store";
-import { keepKnownKeys, MAX_COMMENTS_PER_LINK, MAX_REVIEW_UPDATE_BYTES, ownerKeyMatches, UpdateReviewSchema } from "@/lib/share/schema";
+import { MAX_REVIEW_UPDATE_BYTES, ownerKeyMatches, UpdateReviewSchema } from "@/lib/share/schema";
+import { applyReviewUpdate } from "@/lib/share/review-update";
 
 const PRIVATE = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 const TOKEN = /^[a-f0-9]{32,64}$/;
@@ -44,45 +44,14 @@ export async function PATCH(request: NextRequest, context: Context) {
       );
     }
 
-    const comment = parsed.data.comment?.trim();
-    if (comment && existing.comments.length >= MAX_COMMENTS_PER_LINK) {
+    const applied = applyReviewUpdate(existing, parsed.data);
+    if (!applied.ok) {
       return NextResponse.json(
         { error: "This review has reached its comment limit. Contact the sender directly.", code: "COMMENT_LIMIT" },
         { status: 429, headers: PRIVATE }
       );
     }
-
-    // Reviewers can answer, approve and comment, but only on items that are in the link.
-    const questionIds = new Set(existing.clarificationQuestions.map((q) => q.id));
-    const requirementIds = new Set(existing.requirements.map((r) => r.id));
-
-    const next = {
-      ...existing,
-      clientAnswers: { ...existing.clientAnswers, ...keepKnownKeys(parsed.data.questionAnswers, questionIds) },
-      clientApprovals: { ...existing.clientApprovals, ...keepKnownKeys(parsed.data.requirementApprovals, requirementIds) },
-      clientRequirementNotes: Object.fromEntries(
-        Object.entries({
-          ...(existing.clientRequirementNotes ?? {}),
-          ...keepKnownKeys(parsed.data.requirementNotes, requirementIds),
-        }).filter(([, note]) => note.trim().length > 0)
-      ),
-      reviewerName: parsed.data.clientName,
-      clientUpdatedAt: new Date().toISOString(),
-      status: parsed.data.overallStatus ?? existing.status,
-      comments: comment
-        ? [
-            {
-              id: crypto.randomUUID(),
-              targetType: "general" as const,
-              author: parsed.data.clientName,
-              role: "client" as const,
-              comment,
-              createdAt: new Date().toISOString(),
-            },
-            ...existing.comments,
-          ]
-        : existing.comments,
-    };
+    const next = applied.next;
 
     // Client activity never extends the link's life; only the sharer can.
     await saveSharedReview(next, { extendExpiry: false });

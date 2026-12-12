@@ -5,6 +5,7 @@ import {
   ConfirmedDeliverableItem,
   EditableProjectBrief,
   PriorityLevel,
+  ProjectSource,
   RequirementItem,
   SentEmailRecord,
   VoiceTurnEntry,
@@ -219,7 +220,7 @@ export interface ChangeHistoryEntry {
   action: "added" | "modified" | "removed" | "answered" | "approved" | "status_changed";
   previousValue?: string;
   updatedValue?: string;
-  source: "user" | "ai_assistant" | "clarification_sync" | "client_review" | "system";
+  source: "user" | "ai_assistant" | "clarification_sync" | "client_review" | "system" | "agent";
   actor: string;
 }
 
@@ -275,6 +276,11 @@ export interface WorkspaceProject {
   updatedAt: string;
   lastAccessedAt: string;
   requestText: string;
+  /**
+   * Client text received after the request (answers on the review link, replies). The original
+   * request is the implicit source "request". Evidence points into these by id and offsets.
+   */
+  sources?: ProjectSource[];
   analysis: AnalysisResult | null;
   editableBrief: EditableProjectBrief | null;
   confirmedDeliverables: ConfirmedDeliverableItem[];

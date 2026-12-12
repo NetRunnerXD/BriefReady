@@ -158,8 +158,20 @@ export type AiFailureCode =
   | "network"
   | "bad_response";
 
+/** Token counts as reported by the provider, when it reports them. */
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+function readUsage(input: unknown, output: unknown): AiUsage | undefined {
+  const i = Number(input);
+  const o = Number(output);
+  return Number.isFinite(i) && Number.isFinite(o) ? { inputTokens: i, outputTokens: o } : undefined;
+}
+
 export type AiResult<T> =
-  | { ok: true; data: T; model: string; provider: "gemini" | "openai" }
+  | { ok: true; data: T; model: string; provider: "gemini" | "openai"; usage?: AiUsage }
   | { ok: false; code: AiFailureCode; reason: string; status?: number };
 
 const FAILURE_REASONS: Record<AiFailureCode, string> = {
@@ -236,7 +248,7 @@ export interface GenerateJsonOptions {
 }
 
 type AttemptOutcome =
-  | { ok: true; text: string }
+  | { ok: true; text: string; usage?: AiUsage }
   | { ok: false; code: AiFailureCode; status?: number; retryable: boolean; retryAfter?: string | null };
 
 async function attemptGemini(model: string, apiKey: string, opts: GenerateJsonOptions, timeoutMs: number): Promise<AttemptOutcome> {
@@ -279,7 +291,7 @@ async function attemptGemini(model: string, apiKey: string, opts: GenerateJsonOp
     const parts: Array<{ text?: string; thought?: boolean }> = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter((p) => typeof p.text === "string" && !p.thought).map((p) => p.text).join("");
     if (!text.trim()) return { ok: false, code: "bad_response", retryable: true };
-    return { ok: true, text };
+    return { ok: true, text, usage: readUsage(data?.usageMetadata?.promptTokenCount, data?.usageMetadata?.candidatesTokenCount) };
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     return { ok: false, code: aborted ? "timeout" : "network", retryable: true };
@@ -317,7 +329,7 @@ async function attemptOpenAI(apiKey: string, opts: GenerateJsonOptions, timeoutM
     const data = await res.json();
     const text = data?.choices?.[0]?.message?.content;
     if (typeof text !== "string" || !text.trim()) return { ok: false, code: "bad_response", retryable: true };
-    return { ok: true, text, model };
+    return { ok: true, text, model, usage: readUsage(data?.usage?.prompt_tokens, data?.usage?.completion_tokens) };
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     return { ok: false, code: aborted ? "timeout" : "network", retryable: true };
@@ -362,7 +374,7 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<AiResult<
         const outcome = await attemptGemini(model, geminiKey, opts, timeoutMs);
         if (outcome.ok) {
           try {
-            return { ok: true, data: extractJsonFromText(outcome.text), model, provider: "gemini" };
+            return { ok: true, data: extractJsonFromText(outcome.text), model, provider: "gemini", usage: outcome.usage };
           } catch {
             last = { code: "bad_response" };
             if (attempt < retries) continue;
@@ -382,7 +394,7 @@ export async function generateJson(opts: GenerateJsonOptions): Promise<AiResult<
     const outcome = await attemptOpenAI(openaiKey as string, opts, timeoutMs);
     if (outcome.ok) {
       try {
-        return { ok: true, data: extractJsonFromText(outcome.text), model: outcome.model ?? "openai", provider: "openai" };
+        return { ok: true, data: extractJsonFromText(outcome.text), model: outcome.model ?? "openai", provider: "openai", usage: outcome.usage };
       } catch {
         last = { code: "bad_response" };
         continue;

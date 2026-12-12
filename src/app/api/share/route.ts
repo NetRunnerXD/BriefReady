@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth/server";
 import { guardJsonRequest } from "@/lib/security/guard";
 import { getShareRecord, getShareTtlSeconds, saveSharedReview, SharedReviewPayload } from "@/lib/share/store";
 import { CreateShareSchema, hashOwnerKey, MAX_SHARE_BYTES, newOwnerKey, ownerKeyMatches } from "@/lib/share/schema";
+import { buildPublishedPayload } from "@/lib/share/review-update";
 
 export async function POST(request: NextRequest) {
   const guard = await guardJsonRequest(request, { scope: "share_write", maxBytes: MAX_SHARE_BYTES });
@@ -43,23 +44,7 @@ export async function POST(request: NextRequest) {
 
     const ownerKey = data.ownerKey && token === data.existingToken ? data.ownerKey : newOwnerKey();
 
-    const payload: SharedReviewPayload = {
-      token,
-      projectId: data.projectId,
-      projectName: data.projectName,
-      projectDescription: data.projectDescription,
-      status: data.status === "draft" ? "awaiting_review" : data.status,
-      sharedAt: new Date().toISOString(),
-      requirements: data.requirements,
-      clarificationQuestions: data.clarificationQuestions,
-      brief: data.brief,
-      clientAnswers: previous?.clientAnswers ?? {},
-      clientApprovals: previous?.clientApprovals ?? {},
-      clientRequirementNotes: previous?.clientRequirementNotes ?? {},
-      comments: previous?.comments ?? [],
-      reviewerName: previous?.reviewerName,
-      clientUpdatedAt: previous?.clientUpdatedAt,
-    } as unknown as SharedReviewPayload;
+    const payload = buildPublishedPayload(data, token, previous);
 
     await saveSharedReview(payload, { ownerId: owner?.id, ownerKeyHash: hashOwnerKey(ownerKey), extendExpiry: true });
     return NextResponse.json(

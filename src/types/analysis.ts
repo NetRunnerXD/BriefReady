@@ -6,6 +6,29 @@ export type AnalysisMode = "ai" | "fallback";
 
 export type RequirementSource = "text" | "voice" | "email" | "manual";
 
+/** Something the client said that evidence can point into: the original request, an answer, a reply. */
+export interface ProjectSource {
+  /** "request" is reserved for the original request text (the project's requestText). */
+  id: string;
+  kind: "request" | "client_answer" | "reply" | "upload";
+  /** Plain label for people, e.g. "Client answer to: When do you need it live?" */
+  label: string;
+  /** The exact text as received. Evidence offsets index into this string. Never edited. */
+  text: string;
+  createdAt: string;
+  author?: string;
+  /** For a client answer: the question it answers. */
+  questionId?: string;
+}
+
+/** A verbatim quote inside one stored source: source.text.slice(start, end) === quote. */
+export interface EvidenceRef {
+  sourceId: string;
+  start: number;
+  end: number;
+  quote: string;
+}
+
 export interface DecisionHistoryEntry {
   timestamp: string;
   source: RequirementSource;
@@ -42,6 +65,11 @@ export interface RequirementItem {
   /** Where `evidence` sits in the original request, so repeated phrases highlight the right place. */
   evidenceStart?: number;
   evidenceEnd?: number;
+  /**
+   * Evidence from any stored source (the request, client answers, replies). The fields above
+   * stay as the request-only shorthand for older projects and the source panel.
+   */
+  evidenceRefs?: EvidenceRef[];
   reason: string;
   priority: PriorityLevel;
   source?: RequirementSource;
