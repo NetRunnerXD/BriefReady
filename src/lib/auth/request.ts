@@ -22,6 +22,17 @@ export function isSameOrigin(request: Request): boolean {
   return allowed.has(origin);
 }
 
+/**
+ * A request that proves who it is only with an Authorization bearer token and carries no
+ * cookies, as the Android app sends. A browser never attaches that header on its own to a
+ * cross-site request (it would need a CORS preflight, which this server never allows), so
+ * the cross-site check below doesn't apply to it.
+ */
+export function isBearerOnly(request: Request): boolean {
+  const auth = request.headers.get("authorization") ?? "";
+  return /^bearer\s+\S/i.test(auth) && !request.headers.has("cookie");
+}
+
 type Guard = { user: SessionUser; error?: undefined } | { user?: undefined; error: NextResponse };
 
 /**
@@ -35,7 +46,7 @@ export async function requireUser(request: Request, { write = false } = {}): Pro
   if (!getAuth()) {
     return { error: NextResponse.json({ error: "Accounts aren't enabled on this server." }, { status: 404 }) };
   }
-  if (write && !isSameOrigin(request)) {
+  if (write && !isBearerOnly(request) && !isSameOrigin(request)) {
     return { error: NextResponse.json({ error: "Request blocked." }, { status: 403 }) };
   }
   const user = await getSessionUser(request.headers);

@@ -43,6 +43,43 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
   return docs.map((d) => ({ id: d.projectId, name: d.name, version: d.version, updatedAt: d.updatedAt }));
 }
 
+/**
+ * The parts of each project the Android app's list needs (status, counts, client review),
+ * without loading request text, history or versions.
+ */
+export async function listProjectDigests(userId: string, limit = 200): Promise<WorkspaceProject[]> {
+  const col = await projects();
+  const docs = await col
+    .find(
+      { userId },
+      {
+        projection: {
+          projectId: 1,
+          name: 1,
+          updatedAt: 1,
+          "data.id": 1,
+          "data.name": 1,
+          "data.description": 1,
+          "data.status": 1,
+          "data.createdAt": 1,
+          "data.updatedAt": 1,
+          "data.editableBrief.projectTitle": 1,
+          "data.analysis.requirements.id": 1,
+          "data.analysis.requirements.title": 1,
+          "data.analysis.requirements.status": 1,
+          "data.analysis.clarificationQuestions.id": 1,
+          "data.questionStates": 1,
+          "data.shareToken": 1,
+          "data.clientReview": 1,
+        },
+      }
+    )
+    .sort({ updatedAt: -1 })
+    .limit(limit)
+    .toArray();
+  return docs.map((d) => ({ ...(d.data as WorkspaceProject), id: d.projectId, name: d.data?.name ?? d.name }));
+}
+
 export async function getProject(userId: string, projectId: string): Promise<StoredProject | null> {
   const col = await projects();
   const doc = await col.findOne({ userId, projectId });

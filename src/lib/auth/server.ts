@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { nextCookies } from "better-auth/next-js";
+import { bearer } from "better-auth/plugins";
 import { ensureIndexes, getDb, getMongoClient, isDatabaseEnabled } from "@/lib/db/client";
 import { deleteAllUserData } from "@/lib/db/projects";
 import { deliverAccountLink, isEmailVerificationRequired } from "@/lib/email/system-mailer";
@@ -110,7 +111,10 @@ function createAuth() {
       cookiePrefix: "briefready",
     },
     telemetry: { enabled: false },
-    plugins: [nextCookies()],
+    // bearer: the Android app has no cookie jar, so it sends the signed session token as
+    // "Authorization: Bearer …" (handed back in the set-auth-token header at sign-in).
+    // requireSignature refuses a bare, unsigned token.
+    plugins: [nextCookies(), bearer({ requireSignature: true })],
   });
 }
 
