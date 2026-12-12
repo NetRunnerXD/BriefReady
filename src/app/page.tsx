@@ -7,6 +7,7 @@ import { WhatYouGet } from "@/components/landing/WhatYouGet";
 import { PrivacyAndFaq } from "@/components/landing/PrivacyAndFaq";
 import { FinalCta } from "@/components/landing/FinalCta";
 import { LandingFooter } from "@/components/landing/LandingFooter";
+import { LandingEffects } from "@/components/landing/LandingEffects";
 
 export default function LandingPage() {
   return (
@@ -17,6 +18,7 @@ export default function LandingPage() {
       >
         Skip to content
       </a>
+      <LandingEffects />
       <LandingNavbar />
       <main id="main" className="flex-1">
         <HeroSection />

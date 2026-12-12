@@ -554,3 +554,166 @@ html.dark {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Workspace: brief document ---------- */
+
+/* Fields read as document text until you point at or focus them. */
+.brief-field {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  border: 1px solid transparent;
+  background: transparent;
+  margin-inline: -0.5rem;
+  width: calc(100% + 1rem);
+  padding: 0.25rem 0.5rem;
+  color: var(--ink);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.brief-field::placeholder {
+  color: color-mix(in oklab, var(--unclear-ink) 80%, var(--graphite));
+  font-style: italic;
+}
+
+.brief-field:hover {
+  background: var(--sunk);
+}
+
+.brief-field:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px var(--action-soft);
+}
+
+/* A section still waiting on the client: hatched, not filled. */
+.brief-seg-open {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--unclear-fill) 0 3px,
+    color-mix(in oklab, var(--unclear-fill) 35%, transparent) 3px 6px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--unclear-ink) 35%, transparent);
+}
+
+.brief-bullets > li {
+  position: relative;
+  padding-left: 1.1rem;
+}
+
+.brief-bullets > li::before {
+  content: "";
+  position: absolute;
+  left: 0.1rem;
+  top: 0.7em;
+  width: 0.4rem;
+  height: 1px;
+  background: var(--graphite);
+}
+
+.brief-doc-preview {
+  font-feature-settings: "ss01", "cv11", "onum";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-field,
+  .brief-seg {
+    transition: none;
+  }
+}
+
+/* ---------- Workspace: stage stepper ---------- */
+/* A rail joins the stage numbers so the five stages read as one path. */
+.stage-steps {
+  position: relative;
+}
+
+.stage-step {
+  position: relative;
+}
+
+.stage-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.75rem + 12px - 0.5px);
+  top: 2.1rem;
+  bottom: -0.35rem;
+  width: 1px;
+  background: var(--rule-strong);
+}
+
+/* The rail is solid ink once a stage is done, so progress shows at a glance. */
+.stage-step[data-state="done"]:not(:last-child)::after {
+  background: var(--confirmed-ink);
+  opacity: 0.55;
+}
+
+.stage-step[data-state="locked"]::after {
+  background: repeating-linear-gradient(to bottom, var(--rule-strong) 0 3px, transparent 3px 6px);
+}
+
+.stage-step + .stage-step {
+  margin-top: 0.15rem;
+}
+
+/* Workspace tour demo clips: short loops that read like a muted video. */
+.tour-clip .tour-pop,
+.tour-clip .tour-type,
+.tour-clip .tour-click,
+.tour-clip .tour-check,
+.tour-clip .tour-cursor {
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.tour-clip .tour-pop { animation-name: tour-pop; }
+.tour-clip .tour-type { animation-name: tour-type; transform-origin: left; }
+.tour-clip .tour-click { animation-name: tour-click; }
+.tour-clip .tour-check { animation-name: tour-check; }
+.tour-clip .tour-cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-ink);
+  opacity: 0.55;
+  animation-name: tour-cursor;
+}
+[data-paused] .tour-clip * { animation-play-state: paused !important; }
+
+@keyframes tour-pop {
+  0%, 5% { opacity: 0; transform: translateY(8px) scale(0.97); }
+  15%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes tour-type {
+  0%, 5% { transform: scaleX(0); }
+  25%, 90% { transform: scaleX(1); }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes tour-click {
+  0%, 50% { transform: none; box-shadow: none; }
+  55% { transform: scale(0.92); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-action) 30%, transparent); }
+  62%, 100% { transform: none; box-shadow: none; }
+}
+@keyframes tour-check {
+  0%, 55% { opacity: 0; transform: scale(0.6); }
+  65%, 92% { opacity: 1; transform: none; }
+  100% { opacity: 0; }
+}
+@keyframes tour-cursor {
+  0% { left: 85%; top: 85%; }
+  45% { left: 22%; top: 78%; }
+  55% { left: 22%; top: 78%; transform: scale(0.7); }
+  62%, 100% { left: 22%; top: 78%; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-clip * { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .tour-clip .tour-cursor { display: none; }
+}
