@@ -101,6 +101,7 @@ import { AdvancedChecklistPanel } from "@/components/deliverables-checklist/Adva
 import { ChangeHistoryTab } from "@/components/history/ChangeHistoryTab";
 import { ExportShareTab } from "@/components/export-share/ExportShareTab";
 import { ProjectSummary } from "@/components/workspace/ProjectSummary";
+import { ProposalPanel } from "@/components/proposal/ProposalPanel";
 import { RequirementsReview, type RequirementFilter } from "@/components/workspace/RequirementsReview";
 import { ClientQuestions } from "@/components/workspace/ClientQuestions";
 import { HistoryDrawer } from "@/components/workspace/HistoryDrawer";
@@ -140,7 +141,7 @@ const NAV_ICONS: Record<Stage, typeof FileText> = {
 const NAV_ORDER: Stage[] = STAGES;
 
 type ReviewView = "overview" | "requirements";
-type BriefView = "brief" | "checklist";
+type BriefView = "brief" | "checklist" | "proposal";
 type ToastData = {
   type: "success" | "error";
   message: string;
@@ -1471,10 +1472,17 @@ ${incoming}`;
                   tabs={[
                     { id: "brief", label: "Project brief" },
                     { id: "checklist", label: "Build checklist" },
+                    { id: "proposal", label: "Proposal" },
                   ]}
                 />
                 <div id="brief-panel" role="tabpanel" aria-labelledby={`brief-tab-${briefView}`} key={briefView} className="ws-enter">
-                  {briefView === "brief" ? (
+                  {briefView === "proposal" ? (
+                    <ProposalPanel
+                      project={activeProject}
+                      onChange={(nextProposal) => updateActiveProject((p) => ({ ...p, proposal: nextProposal }))}
+                      onFeedback={showFeedback}
+                    />
+                  ) : briefView === "brief" ? (
                     activeProject.editableBrief ? (
                       <ProjectBriefTab
                         brief={activeProject.editableBrief}
