@@ -46,6 +46,7 @@ All taken on the live site with the built-in bakery sample.
 - **Exports:** Markdown, plain text, Word and PDF, including a 15-section SRS.
 - **Optional accounts** (email and password, or Google): projects sync across devices, and you can download all your data or delete your account.
 - **Works without an AI key:** a rule-based analyzer takes over, and the summary says which mode produced the result and why.
+- **Android app:** capture a client request from the share sheet, answer questions and track replies and sign-off from your phone. See [android/README.md](android/README.md).
 
 ---
 
