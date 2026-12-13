@@ -258,6 +258,10 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
         if (id == PREVIEW_ID) return
         viewModelScope.launch {
             try {
+                // Checking Gmail first lets the server keep a connection made on this phone, so the agent can send from it.
+                if (container.gmail.value != null && _state.value.gmail == null) {
+                    runCatching { container.api.gmailStatus(container.gmail.value) }.getOrNull()?.let { s -> _state.update { it.copy(gmail = s) } }
+                }
                 val overview = container.api.agent(id, check)
                 val events = runCatching { container.api.agentEvents(id) }.getOrDefault(_state.value.agentEvents)
                 val policy = runCatching { container.api.agentPolicy(id) }.getOrDefault(_state.value.agentPolicy)

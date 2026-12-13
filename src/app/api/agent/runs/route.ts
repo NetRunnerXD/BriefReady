@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser, withDatabase } from "@/lib/auth/request";
 import { agentSendRoute, getAgentDeps } from "@/lib/agent/server";
+import { GMAIL_SESSION_COOKIE, openGmailSession } from "@/lib/email/gmail-session";
+import { getGmailConnection, saveGmailConnection } from "@/lib/db/gmail";
 import { kickRun, PAUSE_REASONS, startRun } from "@/lib/agent/runner";
 import { agentError, ID, NO_STORE, publicApproval, readJson } from "@/lib/agent/http";
 import { isAgentEnabled } from "@/lib/agent/budget";
@@ -49,6 +51,9 @@ export async function GET(request: NextRequest) {
     const [latest] = open ? [open] : await deps.store.listRuns(userId, { projectId, limit: 1 });
     const approvals = await deps.store.listApprovals(userId, { projectId, status: "pending" });
     const policy = resolvePolicy(await deps.store.getPolicy(userId, projectId));
+    // A connection this browser holds from before the server kept one: keep it, so the agent can send from it.
+    const held = openGmailSession(request.cookies.get(GMAIL_SESSION_COOKIE)?.value, userId);
+    if (held && !(await getGmailConnection(userId))) await saveGmailConnection(held);
     const sendFrom = await agentSendRoute(userId);
     return NextResponse.json(
       {
