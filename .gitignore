@@ -41,7 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# AI agent instructions and local Claude settings (kept locally only)
+# Local editor and tooling settings (not committed)
 AGENTS.md
 CLAUDE.md
 CLAUDE.local.md

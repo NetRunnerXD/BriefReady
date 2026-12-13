@@ -1,28 +1,97 @@
-# BriefReady
+<p align="center">
+  <img src="public/logo.png" alt="BriefReady logo" width="96">
+</p>
 
-**Turn vague client requests into build-ready specs.**
+<h1 align="center">BriefReady</h1>
 
-BriefReady is for freelancers, agencies and in-house teams. Paste what a client sent you, and it shows which requirements are confirmed, which are unclear and which are missing, each linked to the exact words in the client's text. It then helps you ask the right questions, get the client to sign off, and export a brief your team can build from. It never invents requirements or passes guesses off as facts.
+<p align="center">
+  <strong>Turn vague client requests into signed-off, build-ready specs.</strong>
+</p>
 
-**Live:** https://brief-ready-sooty.vercel.app
+<p align="center">
+  <a href="https://briefreadygo.cv">Live app</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="android/README.md">Android app</a>
+</p>
 
 ---
+
+BriefReady is a workspace for freelancers, agencies and in-house teams. Paste what a client sent you and it sorts every requirement into **Confirmed**, **Unclear** or **Missing**, each linked to the client's exact words. A clarification agent then emails the client the open questions, reads the answers and updates the brief round after round until the client signs off. The confirmed brief becomes a priced proposal and an export your team can build from.
+
+BriefReady never invents requirements: anything it cannot back with a quote from the client stays marked as unclear, and gaps in the brief read "To be confirmed".
+
+The product is live at **[briefreadygo.cv](https://briefreadygo.cv)** on the web, with a native Android app on the same accounts and projects.
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Security and privacy](#security-and-privacy)
+- [Project structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Team](#team)
 
 ## How it works
 
 | Stage | What you do | What you get |
 |---|---|---|
-| **1. Request** | Paste a client request (up to 15,000 characters) or load the built-in bakery sample | The source text, kept unchanged |
-| **2. Review** | Check each requirement | Confirmed / Unclear / Missing, each with the exact quote it came from. Click one to highlight it in the source |
-| **3. Questions** | Send the gaps to the client | Ranked questions (High / Medium / Low), each with why it matters. Recorded answers suggest requirement updates that you approve one by one |
-| **4. Brief** | Edit the plan | An 11-section brief ("To be confirmed" where unknown), a deliverables checklist, user stories and test cases |
-| **5. Share** | Hand it off | A client review link, an email draft, and Markdown, Word or PDF export, including a 15-section SRS |
+| **1. Request** | Paste a client message (up to 15,000 characters) or load the bakery sample | The source text, kept exactly as written |
+| **2. Review** | Check each requirement | Confirmed, Unclear or Missing, each with the quote it came from |
+| **3. Questions** | Send the gaps to the client | Questions ranked by their effect on scope, cost and timeline, drafted into an email |
+| **4. Brief** | Edit and confirm the plan | An 11-section brief, a deliverables checklist, user stories, test cases and a priced proposal |
+| **5. Share** | Hand it off | A client review link for answers and sign-off, plus Markdown, Word, PDF and SRS exports |
 
-Available on every stage: the chat and voice assistant, the command palette, and history with undo.
+The clarification agent can run stages 3 to 5 for you, at the level of autonomy you choose.
+
+## Features
+
+### Evidence-linked analysis
+- A requirement is Confirmed only when it quotes the client's text word for word. The server checks every quote and downgrades any it cannot find.
+- Vague words such as "modern" or "quickly" and undecided items become questions, each with a short reason it matters.
+- Works with Gemini or any OpenAI-compatible model. If no model is configured or the provider is down, a clearly labelled rule-based analyzer keeps the app usable.
+
+### Clarification agent
+- Runs the back-and-forth on the server: drafts the questions, emails the client the review link, watches for answers, proposes brief updates backed by the client's words and asks for sign-off.
+- Four autonomy levels, from observe-only to a full loop. The first email, the sign-off request and brief changes wait for your approval unless you switch on full autonomy.
+- Guardrails: allowed recipients, send hours, a daily email cap, per-run limits on steps, tokens and cost, and a server-wide kill switch.
+- Every step is written to an append-only activity log, downloadable as CSV.
+
+### Proposal engine
+- Turns the confirmed brief into a branded proposal with your rate, currency, tax and payment terms.
+- Explainable estimates: client wording maps to modules and hour ranges, which you can override.
+- Only confirmed scope is priced. Nothing reaches the client until you approve it, and later scope changes become priced change orders.
+
+### Client hand-off
+- A review link where the client answers, comments and signs off without an account. Links expire after 14 days by default.
+- Seven email templates with a choice of tone, sent from the app.
+- Exports to Markdown, plain text, Word and PDF, including a 15-section SRS, user stories, test cases and a build checklist.
+
+### Email on our own domain
+- Every email goes out from the verified domain `briefreadygo.cv` through Resend: account emails (verification, password reset), client emails you send, and agent emails.
+- Client emails are sent under your name, for example `"Dana Ray via BriefReady" <agent@briefreadygo.cv>`, with Reply-To set to your own address, so replies land in your inbox.
+- An idempotency key blocks double sends, each email is capped at 10 recipients, and names and addresses are stripped of line breaks before they reach a header.
+
+### Android app
+- Native Kotlin and Jetpack Compose (Material 3), signed in to the same account as the web.
+- Capture a request from the share sheet in Gmail, WhatsApp or Slack, review it, answer questions, email the client and follow the agent.
+- Background checks notify you when a client answers, signs off or requests changes. See [android/README.md](android/README.md).
+
+### Accounts and workspace
+- Works signed out, with projects kept in the browser. Sign in with email and password, Google or a one-time code to sync across devices.
+- Chat and voice assistant, command palette, project history with undo, and light and dark themes.
+- Download all your data or delete your account at any time.
 
 ## Screenshots
 
-All taken on the live site with the built-in bakery sample.
+All screenshots use the built-in bakery sample.
 
 | Request | Review |
 |---|---|
@@ -31,91 +100,74 @@ All taken on the live site with the built-in bakery sample.
 | ![Requirement linked to the client's exact words](docs/screenshots/requirements.png) | ![Questions ranked by impact](docs/screenshots/questions.png) |
 | **Email to the client** | **Brief** |
 | ![Email draft with templates and tone](docs/screenshots/email.png) | ![11-section brief](docs/screenshots/brief.png) |
-| **Deliverables checklist** | **Share and export** |
-| ![Confirmed vs needs-clarification deliverables](docs/screenshots/checklist.png) | ![Review link and Markdown, Word, PDF export](docs/screenshots/share.png) |
+| **Proposal** | **Share and export** |
+| ![Priced proposal from the confirmed brief](docs/screenshots/proposal.png) | ![Review link and exports](docs/screenshots/share.png) |
 
-<p align="center"><img src="docs/screenshots/mobile-review.png" alt="Review stage on mobile" width="280"></p>
-
-## Features
-
-- **Evidence-linked requirements:** a requirement is marked Confirmed only if it quotes the client's text word for word. The server checks every quote and marks any it can't find as Unclear.
-- **Ranked clarifying questions:** vague words ("modern", "quickly") and missing decisions become questions the client can answer, each ranked by its impact on scope, cost or timeline.
-- **Client review links:** the client answers, comments and approves without an account. Links expire after 14 days by default, and only their creator can update or revoke them.
-- **Email to the client:** 7 grounded templates with a choice of tone. Copy the draft, or send it through Gmail when signed in, after a confirmation step.
-- **Brief with provenance:** every field shows whether it came from the AI, the rule-based analyzer or your own edit, so your edits are never shown as the client's words.
-- **Exports:** Markdown, plain text, Word and PDF, including a 15-section SRS.
-- **Optional accounts** (email and password, or Google): projects sync across devices, and you can download all your data or delete your account.
-- **Works without an AI key:** a rule-based analyzer takes over, and the summary says which mode produced the result and why.
-- **Android app:** capture a client request from the share sheet, answer questions and track replies and sign-off from your phone. See [android/README.md](android/README.md).
-
----
+<p align="center">
+  <img src="docs/screenshots/android-new.png" alt="Android: new request" width="220">
+  <img src="docs/screenshots/android-review.png" alt="Android: review" width="220">
+  <img src="docs/screenshots/android-questions.png" alt="Android: questions" width="220">
+</p>
 
 ## Architecture
 
 ```text
-Browser
-  │
-  ▼
-Vercel: Next.js pages ── src/proxy.ts forwards /api/* with a shared secret ──┐
-                                                                             ▼
-                                               Render: the same Next.js build, API only
-                                                 ├─ AI: Gemini or any OpenAI-compatible API
-                                                 │      (rule-based fallback when unavailable)
-                                                 ├─ Zod schema + exact-quote check on every result
-                                                 ├─ MongoDB: Better Auth accounts, synced projects, review links
-                                                 ├─ Redis (Render Key Value): shared rate limiting
-                                                 └─ Gmail API (send-only scope), Resend for auth emails
+Web browser / Android app
+        │
+        ▼
+Vercel (briefreadygo.cv): Next.js pages
+        │  /api/* forwarded with a shared secret (single origin, no CORS)
+        ▼
+Render: the same Next.js build, serving the API only
+        ├─ Analysis: Gemini or OpenAI-compatible model, rule-based fallback
+        ├─ Verification: Zod schemas and exact-quote evidence checks
+        ├─ Agent runner: state machine, approval gates, budgets
+        ├─ MongoDB Atlas: accounts, projects, review links, agent runs
+        ├─ Redis (Render Key Value): rate limits shared across instances
+        └─ Resend: all outgoing email from briefreadygo.cv
 ```
 
-One build plays both roles, chosen by env vars: `BACKEND_URL` makes it the frontend, `FRONTEND_URL` makes it the backend. With neither set, one server does everything, as in local development.
+One build plays both roles, chosen by environment: `BACKEND_URL` makes it the frontend and `FRONTEND_URL` makes it the backend. With neither set, a single server does everything, which is how local development works. The database runs in Mumbai and the backend and frontend in Singapore, close to users in India.
 
 ### Tech stack
 
-- **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, `lucide-react`
-- **Validation:** Zod
-- **Data and accounts:** MongoDB, Better Auth, Redis (`ioredis`)
-- **AI:** Gemini REST API (with a fallback model and retries) or any OpenAI-compatible Chat Completions API; Gemini Live for voice
-- **Tests and CI:** Vitest; GitHub Actions runs lint, typecheck, tests and the build, and Render deploys only after these checks pass
+| Area | Tools |
+|---|---|
+| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, lucide-react |
+| Validation | Zod |
+| Data and auth | MongoDB, Better Auth, Supabase (one-time codes), Redis (ioredis) |
+| Models | Gemini REST API with fallback and retries, or any OpenAI-compatible API; Gemini Live for voice |
+| Email | Resend |
+| Android | Kotlin, Jetpack Compose, Material 3, WorkManager, OkHttp, kotlinx.serialization |
+| Quality | Vitest, ESLint, GitHub Actions |
 
-### Source layout
+## Getting started
 
-```text
-src/
-├── app/            # Pages (landing, workspace, review, account, auth, legal) and /api routes
-├── components/     # Workspace stages, evidence panel, email composer, export/share, assistant, history
-├── lib/
-│   ├── analysis/   # AI orchestration, prompts, validator (exact-quote check), rule-based fallback
-│   ├── auth/ account/ projects/ share/   # Accounts, project sync, review links
-│   ├── email/ voice/ assistant/          # Gmail, voice sessions, chat assistant
-│   ├── security/   # Rate limiting, token encryption
-│   └── __tests__/  # Vitest suites
-└── proxy.ts        # Frontend → backend forwarding
-```
+### Prerequisites
 
----
+- Node.js 22 and npm
+- Optional: Docker, for MongoDB and Redis
+- Optional: Android Studio and JDK 17 or newer, for the Android app
 
-## Run locally
+### Run the web app
 
 ```bash
-npm install
+git clone <repository-url>
+cd BriefReady
+npm install --legacy-peer-deps
 cp .env.example .env.local   # every value is optional for local development
 npm run dev                  # http://localhost:3000
-npm test
 ```
 
-- **AI:** set `GEMINI_API_KEY` or `OPENAI_API_KEY`. Without either, the rule-based analyzer runs.
-- **Accounts:** start MongoDB with `docker compose -f docker-compose.dev.yml up mongo`, then set `MONGODB_URI=mongodb://localhost:27017` and `BETTER_AUTH_SECRET`.
-- **Gmail:** set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_SECRET`. You must be signed in to connect Gmail.
+Without a model key the rule-based analyzer runs, so the whole flow works offline.
 
-### Docker
+### Run with Docker
 
 ```bash
 cp .env.example .env   # set RATE_LIMIT_HMAC_SECRET and BETTER_AUTH_SECRET (openssl rand -hex 32)
-docker compose up --build                                                  # app + Redis + MongoDB
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build  # hot reload
+docker compose up --build                                                  # app, Redis and MongoDB
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build  # with hot reload
 ```
-
-`NEXT_PUBLIC_APP_URL` and `CONTACT_EMAIL` are baked in at build time; with plain Docker, pass them as `--build-arg`.
 
 ### Production build
 
@@ -127,46 +179,103 @@ cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
 NODE_ENV=production node .next/standalone/server.js
 ```
 
-In production the server refuses to start without the secrets it needs:
-- always: `RATE_LIMIT_HMAC_SECRET`
-- with `MONGODB_URI`: `BETTER_AUTH_SECRET`
-- with Gmail configured: `TOKEN_ENCRYPTION_SECRET`
+### Android app
 
----
+```bash
+cd android
+./gradlew assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :core:test
+```
 
-## Deploy (Vercel + Render)
+The app talks to `https://briefreadygo.cv` by default. See [android/README.md](android/README.md) for pointing it at a local server and for release builds.
 
-| Host | Key env vars | Role |
+## Configuration
+
+All settings are environment variables, documented in [`.env.example`](.env.example). The main groups:
+
+| Feature | Variables |
+|---|---|
+| Analysis | `GEMINI_API_KEY` or `OPENAI_API_KEY` (plus optional base URL and model) |
+| Accounts | `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` |
+| Google sign-in | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Email | `RESEND_API_KEY`, `EMAIL_FROM` |
+| Clarification agent | `AGENT_ENABLED` and the `AGENT_MAX_*` budget limits |
+| Rate limits | `RATE_LIMIT_HMAC_SECRET`, `REDIS_URL` |
+| Split deployment | `BACKEND_URL`, `FRONTEND_URL`, `PROXY_SHARED_SECRET` |
+
+In production the server refuses to start without the secrets it needs: always `RATE_LIMIT_HMAC_SECRET`, and `BETTER_AUTH_SECRET` whenever `MONGODB_URI` is set.
+
+## Testing
+
+```bash
+npm test            # Vitest unit and integration suites
+npm run lint
+npx tsc --noEmit
+```
+
+The suites cover the analysis validator and fallback, evidence checks, the agent state machine, policy and budgets (including an end-to-end run in dry-run mode), the proposal estimator and change orders, email sending, rate limits and the mobile API. GitHub Actions runs lint, type checks, tests and the production build on every push, and Render deploys only after they pass.
+
+## Deployment
+
+| Host | Role | Key variables |
 |---|---|---|
-| Vercel | `BACKEND_URL`, `PROXY_SHARED_SECRET`, `NEXT_PUBLIC_APP_URL`, `CONTACT_EMAIL` | Serves pages and forwards `/api/*` to Render |
-| Render | `FRONTEND_URL`, `PROXY_SHARED_SECRET`, plus the database, AI, Google and Resend values | Answers `/api/*` only with the shared secret (`/api/health` is open). Page requests redirect to the frontend |
+| Vercel | Serves `briefreadygo.cv` and forwards `/api/*` to Render | `BACKEND_URL`, `PROXY_SHARED_SECRET`, `NEXT_PUBLIC_APP_URL` |
+| Render | Answers `/api/*` only with the shared secret; `/api/health` is open | `FRONTEND_URL`, `PROXY_SHARED_SECRET`, database, model, Google and Resend values |
 
-1. Create a MongoDB Atlas cluster and allow Render's outbound IPs.
-2. In Render, choose **New → Blueprint** and select this repository; `render.yaml` defines the web service and the Key Value store. Set `NEXT_PUBLIC_APP_URL`, `BETTER_AUTH_URL` and `FRONTEND_URL` to the **Vercel** URL.
-3. Import the repository into Vercel. Set `BACKEND_URL` to the Render URL and copy `PROXY_SHARED_SECRET` from Render.
-4. Create a Google OAuth client with the redirect URI `https://<vercel-domain>/api/account/auth/callback/google`.
-5. Run through the checklist in [docs/plans/deployment-render.md](docs/plans/deployment-render.md).
+1. Create a MongoDB Atlas cluster and allow Render's outbound IP addresses.
+2. In Render, choose **New > Blueprint** and select this repository. [`render.yaml`](render.yaml) defines the web service and the Key Value store.
+3. Import the repository into Vercel, set `BACKEND_URL` to the Render URL and copy `PROXY_SHARED_SECRET` from Render.
+4. Verify the sending domain in Resend with its DNS records and set `EMAIL_FROM`.
+5. Follow the checklist in [docs/plans/deployment-render.md](docs/plans/deployment-render.md).
 
----
+## Security and privacy
 
-## Privacy and security
-
-- **Signed out:** projects stay in your browser's localStorage, and the server keeps nothing after an analysis.
-- **Signed in:** projects sync to MongoDB under your user ID. You can export them all or delete your account.
-- **AI providers:** request text goes to the configured AI provider only for analysis.
-- **Server-only secrets:** API keys stay on the server, and the backend can't be reached without the proxy secret.
-- **Rate limits:** sliding-window limits per endpoint, a cap on concurrent analyses, a daily AI budget with a kill switch (`AI_ENABLED`), and request size limits. Client IPs are stored only as HMAC hashes, and project text is never logged.
-- **Gmail:** uses only the `gmail.send` scope. Tokens are encrypted with AES-256-GCM and tied to your account, and duplicate sends are blocked.
-- **Headers:** CSP, HSTS and other security headers are set in `next.config.ts`.
-- **Health:** `GET /api/health` returns `ok` or `degraded`. Details are included only when the request has the right `X-Health-Token` header.
+- **Signed out:** projects stay in the browser and the server keeps nothing after an analysis.
+- **Signed in:** projects sync to MongoDB under your user ID. You can export everything or delete your account.
+- **Secrets stay on the server**, and the backend cannot be reached without the proxy secret.
+- **Rate limits:** sliding-window limits per endpoint, a cap on concurrent analyses, request size limits and a daily model budget with a kill switch. Client IP addresses are stored only as HMAC hashes and project text is never logged.
+- **Email:** sent only from the verified domain, with duplicate-send protection and header sanitizing. Gmail sending (send-only scope, AES-256-GCM encrypted tokens) stays off until Google completes verification.
+- **Headers:** CSP, HSTS and other security headers are set in [`next.config.ts`](next.config.ts).
+- **Health:** `GET /api/health` returns `ok` or `degraded`; details need an `X-Health-Token` header.
 - **Incident response:** see [docs/SECURITY_INCIDENT_RESPONSE.md](docs/SECURITY_INCIDENT_RESPONSE.md).
 
----
+## Project structure
 
-## Known limitations
+```text
+.
+├── src/
+│   ├── app/            # Pages (landing, workspace, review, account, legal) and /api routes
+│   ├── components/     # Workspace stages, agent panel, proposal, evidence, email, export
+│   ├── lib/
+│   │   ├── analysis/   # Model orchestration, prompts, validator, rule-based fallback
+│   │   ├── agent/      # State machine, policy, budgets, runner and tools
+│   │   ├── proposal/   # Estimator, proposal document, change orders
+│   │   ├── email/      # Resend sending, templates, Gmail integration
+│   │   ├── security/   # Rate limiting, token encryption
+│   │   └── ...         # Accounts, projects, review links, mobile API, voice
+│   └── proxy.ts        # Frontend to backend forwarding
+├── android/            # Native Android app (app/ and a plain-Kotlin core/)
+├── docs/               # Agent, proposal and deployment notes, screenshots
+├── render.yaml         # Render blueprint
+└── vercel.json         # Vercel settings
+```
 
-- **Gmail send is limited to approved test users** until Google verifies the app for the `gmail.send` scope. Everyone else can copy the email.
-- **The rule-based fallback** matches patterns, so nuanced requests are analyzed better with an AI key.
-- **The voice assistant needs a Gemini key.**
-- **The CSP still allows inline scripts**, because Next.js inlines its hydration data.
-- **Not built yet:** PDF and chat import, requests in Indian languages, project templates, effort estimates and team collaboration.
+Further reading: [clarification agent](docs/agent-mvp.md) · [proposal engine](docs/proposal-engine.md).
+
+## Roadmap
+
+- Read client replies directly from email
+- Import PDFs and chat exports
+- Requests written in Indian languages
+- Project templates and team reviews
+- Play Store release of the Android app
+
+## Team
+
+Built by **Team ASTRANOVA** for CodeAstra India 2026.
+
+| Name | Role |
+|---|---|
+| Souvik Dey | Team lead, full-stack |
+| Sounak Sarkar | Analysis engine |
+| Deepsikha Pani | Frontend and UX |

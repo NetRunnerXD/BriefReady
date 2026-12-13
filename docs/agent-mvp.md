@@ -3,8 +3,9 @@
 The agent runs the clarification loop for one project: it reads the request, drafts the
 first round of client questions, sends the review link once the owner approves, watches the
 link for answers on the server, proposes brief updates backed by the client's exact words,
-re-checks the brief, and drafts the sign-off request. Every outgoing email and every change
-to the brief waits for the owner's approval (levels L0 and L1). L2 and L3 are shown but locked.
+re-checks the brief, and drafts the sign-off request. All four autonomy levels (L0 to L3) are available. The first email of a run, the sign-off
+request and brief changes always wait for the owner's approval unless full autonomy is switched
+on; reminders send on their own at L2 and L3, and question emails at L3.
 
 ## How it fits together
 
@@ -65,6 +66,6 @@ dry-run mode with in-memory stores and the offline analyzer).
 
 ## Not in the MVP
 
-Inbound email replies, an LLM planner choosing tools, Jira or Linear export, L2/L3 autonomy,
+Inbound email replies, an LLM planner choosing tools, Jira or Linear export,
 merging an owner's local edit with an agent change to the same project (today the sync keeps
 both, as with any two-device edit).

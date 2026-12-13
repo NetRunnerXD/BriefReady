@@ -42,7 +42,7 @@ Built and checked with Gradle 8.14.3, JDK 21 and Android SDK platform 36 (build-
 
 ## Which server it talks to
 
-By default the app uses the live site, https://brief-ready-sooty.vercel.app. You can change it in the app under **Settings > Server**, or at build time:
+By default the app uses the live site, https://briefreadygo.cv. You can change it in the app under **Settings > Server**, or at build time:
 
 ```bash
 # The Android emulator sees your computer's localhost as 10.0.2.2
