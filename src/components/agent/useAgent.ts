@@ -14,6 +14,8 @@ export interface DecisionResult {
 export interface AgentSnapshot {
   enabled: boolean;
   sendMode: "live" | "dry_run";
+  /** How the agent sends: the owner's connected Gmail, the server's mail service, or not at all. */
+  sendFrom?: "gmail" | "resend" | null;
   run: AgentRun | null;
   pauseMessage: string | null;
   approvals: PublicApproval[];

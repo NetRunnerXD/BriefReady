@@ -11,6 +11,8 @@ import {
   sealGmailSession,
 } from "@/lib/email/gmail-session";
 import { exchangeGmailCode } from "@/lib/email/gmail-send";
+import { saveGmailConnection } from "@/lib/db/gmail";
+import { isDatabaseEnabled } from "@/lib/db/client";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -64,12 +66,15 @@ export async function GET(request: NextRequest) {
     }
 
     const tokenData = await tokenRes.json();
-    const encrypted = sealGmailSession({
+    const session = {
       userId: user.id,
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token ?? null,
       expiresAt: Date.now() + (Number(tokenData.expires_in) || 3600) * 1000,
-    });
+    };
+    // Kept on the server too, so the agent can send follow-ups from this Gmail.
+    if (isDatabaseEnabled()) await saveGmailConnection(session);
+    const encrypted = sealGmailSession(session);
     const response = NextResponse.redirect(`${baseUrl}/workspace?gmail=connected`);
     response.cookies.delete(GMAIL_STATE_COOKIE);
     response.cookies.set(GMAIL_SESSION_COOKIE, encrypted, {
@@ -93,6 +98,7 @@ async function mobileCallback(code: string | null, state: string | null) {
   try {
     const session = await exchangeGmailCode(code, gmailRedirectUri(), userId);
     if (!session) return back({ status: "token_exchange_failed" });
+    if (isDatabaseEnabled()) await saveGmailConnection(session);
     return back({ status: "connected", session: sealGmailSession(session) });
   } catch {
     return back({ status: "error" });

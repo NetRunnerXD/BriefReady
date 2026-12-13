@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser, withDatabase } from "@/lib/auth/request";
-import { getAgentDeps, isLiveSendEnabled } from "@/lib/agent/server";
+import { agentSendRoute, getAgentDeps } from "@/lib/agent/server";
 import { kickRun, PAUSE_REASONS, startRun } from "@/lib/agent/runner";
 import { agentError, ID, NO_STORE, publicApproval, readJson } from "@/lib/agent/http";
 import { isAgentEnabled } from "@/lib/agent/budget";
@@ -49,10 +49,12 @@ export async function GET(request: NextRequest) {
     const [latest] = open ? [open] : await deps.store.listRuns(userId, { projectId, limit: 1 });
     const approvals = await deps.store.listApprovals(userId, { projectId, status: "pending" });
     const policy = resolvePolicy(await deps.store.getPolicy(userId, projectId));
+    const sendFrom = await agentSendRoute(userId);
     return NextResponse.json(
       {
         enabled: isAgentEnabled(),
-        sendMode: isLiveSendEnabled() ? "live" : "dry_run",
+        sendMode: sendFrom ? "live" : "dry_run",
+        sendFrom,
         run: latest ?? null,
         pauseMessage: latest?.facts.pauseReason ? PAUSE_REASONS[latest.facts.pauseReason] ?? null : null,
         approvals: approvals.map(publicApproval),

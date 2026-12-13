@@ -405,7 +405,8 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
 
     fun disconnectGmail() {
         container.keepGmail(null)
-        _state.update { it.copy(gmail = it.gmail?.copy(connected = false), message = "Gmail disconnected on this phone.") }
+        _state.update { it.copy(gmail = it.gmail?.copy(connected = false), message = "Gmail disconnected.") }
+        viewModelScope.launch { runCatching { container.api.gmailDisconnect() } }
     }
 
     /** One key per draft, so a double tap or a retry after a timeout never sends twice. */

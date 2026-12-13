@@ -374,6 +374,11 @@ class BriefReadyApi(
     suspend fun gmailConnectUrl(): String =
         call<GmailConnect>(post("api/mobile/gmail", buildJsonObject { })).url
 
+    /** Forgets this account's Gmail on the server, so the agent stops sending from it. */
+    suspend fun gmailDisconnect() {
+        call<JsonObject>(request("api/mobile/gmail", "DELETE", null))
+    }
+
     /**
      * Sends [draft] through the connected Gmail. Returns a refreshed sealed connection to store, if the
      * server renewed it. A lost connection fails with status 401 and kind INVALID, not a sign-out.

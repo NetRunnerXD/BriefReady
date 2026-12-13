@@ -171,6 +171,23 @@ describe("agent end to end: Northwind sample", () => {
     expect(mailer.outbox).toHaveLength(0);
   });
 
+  it("sends as the account owner, and logs a real send when the mailer sent it", async () => {
+    const { deps, store, mailer } = setup();
+    // Stands in for the connected Gmail: the per-send result says the mail really went out.
+    const live = { mode: "dry_run" as const, send: async (mail: Parameters<typeof mailer.send>[0]) => ({ ...(await mailer.send(mail)), mode: "live" as const }) };
+    deps.mailer = live;
+    await store.putPolicy({ ...DEFAULT_POLICY, level: "L1", allowedRecipients: ["dana@northwind.example"], userId: USER, projectId: PROJECT_ID, updatedAt: "" });
+    const run = await startRun(deps, { userId: USER, owner: { name: "Altraz" }, projectId: PROJECT_ID });
+    for (let i = 0; i < 10; i++) await tick(deps);
+    const [approval] = await store.listApprovals(USER, { status: "pending" });
+    await decideApproval(deps, { userId: USER, approvalId: approval.id, actorName: "Altraz", decision: { decision: "approve" } });
+    expect(mailer.outbox).toHaveLength(1);
+    expect(mailer.outbox[0].userId).toBe(USER);
+    const events = await store.listEvents(USER, { runId: run.id });
+    expect(events.some((e) => e.type === "sent")).toBe(true);
+    expect(events.some((e) => e.type === "send_dry_run")).toBe(false);
+  });
+
   it("only suggests at L0 and pauses", async () => {
     const { deps, store } = setup();
     const run = await startRun(deps, { userId: USER, owner: { name: "Altraz" }, projectId: PROJECT_ID, level: "L0" });

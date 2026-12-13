@@ -9,14 +9,17 @@ import { CreateShareSchema, hashOwnerKey, newOwnerKey, ownerKeyMatches } from "@
 import { projectDisplayName } from "@/lib/projects/display-name";
 import { analyzeProjectRequestDetailed } from "@/lib/analysis/analyzer";
 import { isSystemMailConfigured } from "@/lib/email/system-mailer";
+import { isGmailSendEnabled, isGoogleOAuthConfigured } from "@/lib/email/gmail-config";
+import { sendThroughGmail } from "@/lib/email/gmail-send";
+import { getGmailConnection, saveGmailConnection } from "@/lib/db/gmail";
 import { stripHeaderBreaks } from "@/lib/email/headers";
 import type { ProjectRepository } from "@/lib/projects/workspace-actions";
 import type { AgentDeps, Mailer, OutgoingMail, ShareGateway } from "./ports";
 
 /**
  * Wires the agent to the app: MongoDB for runs and projects, the share store for review
- * links, the analyzer, and Resend for mail. Mail goes out for real whenever Resend is configured
- * (RESEND_API_KEY, EMAIL_FROM); without it the agent can't send and says so.
+ * links, the analyzer, and mail. The agent sends from the account's connected Gmail; without one it
+ * falls back to Resend (RESEND_API_KEY, EMAIL_FROM); with neither it can't send and says so.
  */
 const projectRepository: ProjectRepository = {
   get: (userId, projectId) => getProject(userId, projectId),
@@ -50,14 +53,42 @@ const shareGateway: ShareGateway = {
   },
 };
 
-export function isLiveSendEnabled(): boolean {
-  return isSystemMailConfigured();
+/** How the agent sends for this account: its connected Gmail, the server's Resend, or not at all. */
+export async function agentSendRoute(userId: string): Promise<"gmail" | "resend" | null> {
+  if (isGmailSendEnabled() && isGoogleOAuthConfigured() && (await getGmailConnection(userId))) return "gmail";
+  if (isSystemMailConfigured()) return "resend";
+  return null;
 }
 
-const dryRunMailer: Mailer = {
-  mode: "dry_run",
-  async send() {
-    return { ok: true };
+/** Sends as the account owner, from their own Gmail. Keeps a renewed access token. */
+const gmailMailer: Mailer = {
+  mode: "live",
+  async send(mail: OutgoingMail) {
+    const session = await getGmailConnection(mail.userId);
+    if (!session) return { ok: false, reason: "Gmail isn't connected any more. Connect it again." };
+    const result = await sendThroughGmail(mail.userId, session, {
+      recipient: mail.to,
+      cc: "",
+      bcc: "",
+      subject: stripHeaderBreaks(mail.subject),
+      body: mail.text,
+      confirmedByUser: true,
+      idempotencyKey: mail.idempotencyKey,
+    });
+    if (!result.ok) return { ok: false, reason: result.error };
+    if (result.refreshed) await saveGmailConnection(result.refreshed);
+    return { ok: true, id: result.gmailMessageId };
+  },
+};
+
+/** Picks the way to send per account, at send time. */
+const agentMailer: Mailer = {
+  mode: "live",
+  async send(mail: OutgoingMail) {
+    const route = await agentSendRoute(mail.userId);
+    if (route === "gmail") return gmailMailer.send(mail);
+    if (route === "resend") return resendMailer.send(mail);
+    return { ok: true, mode: "dry_run" };
   },
 };
 
@@ -100,7 +131,7 @@ export function getAgentDeps(): AgentDeps {
     store: mongoAgentStore,
     projects: projectRepository,
     share: shareGateway,
-    mailer: isLiveSendEnabled() ? resendMailer : dryRunMailer,
+    mailer: agentMailer,
     analyze: analyzeProjectRequestDetailed,
     now: () => new Date().toISOString(),
     appUrl: getAppUrl(),

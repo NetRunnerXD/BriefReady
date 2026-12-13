@@ -175,5 +175,6 @@ export async function deleteAllUserData(userId: string): Promise<void> {
   await Promise.all([
     db.collection("projects").deleteMany({ userId }),
     db.collection("shareReviews").deleteMany({ ownerId: userId }),
+    db.collection("gmail_connections").deleteOne({ _id: userId as never }),
   ]);
 }

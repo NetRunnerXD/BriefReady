@@ -176,6 +176,8 @@ data class AgentOverview(
     val enabled: Boolean = false,
     /** live or dry_run. */
     val sendMode: String = "dry_run",
+    /** gmail (the owner's connected Gmail), resend (the server's mail service), or null. */
+    val sendFrom: String? = null,
     val run: AgentRun? = null,
     val pauseMessage: String? = null,
     val approvals: List<AgentApproval> = emptyList(),

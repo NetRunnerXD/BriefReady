@@ -63,6 +63,8 @@ export interface ShareGateway {
 }
 
 export interface OutgoingMail {
+  /** The account the agent is sending for; its connected Gmail is used when there is one. */
+  userId: string;
   to: string;
   subject: string;
   text: string;
@@ -71,9 +73,9 @@ export interface OutgoingMail {
 }
 
 export interface Mailer {
-  /** "live" only when sending is switched on and configured; otherwise nothing leaves the server. */
+  /** "live" when mail can leave the server; a send may still come back "dry_run" for one account. */
   readonly mode: "live" | "dry_run";
-  send(mail: OutgoingMail): Promise<{ ok: true; id?: string } | { ok: false; reason: string }>;
+  send(mail: OutgoingMail): Promise<{ ok: true; id?: string; mode?: "live" | "dry_run" } | { ok: false; reason: string }>;
 }
 
 export interface AnalyzerCall {

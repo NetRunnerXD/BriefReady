@@ -986,6 +986,7 @@ async function executeSend(
   const reviewUrl = `${deps.appUrl.replace(/\/+$/, "")}/review/${link.token}`;
 
   const mail = {
+    userId: run.userId,
     to: draft.recipient.trim(),
     subject: fillReviewLink(draft.subject, reviewUrl),
     text: fillReviewLink(draft.body, reviewUrl),
@@ -1004,7 +1005,7 @@ async function executeSend(
   }
 
   const label = draft.purpose === "questions" ? "the questions" : draft.purpose === "signoff" ? "the sign-off request" : "a follow-up";
-  if (deps.mailer.mode === "live") {
+  if ((result.mode ?? deps.mailer.mode) === "live") {
     await deps.store.recordSend({ userId: run.userId, projectId: run.projectId, runId: run.id, approvalId: approval.id, at: now, to: mail.to });
     return {
       mode: "live",

@@ -319,7 +319,9 @@ private fun Agent(agent: AgentOverview?, policy: kotlinx.serialization.json.Json
             return
         }
         if (agent.sendMode == "dry_run") {
-            NoteCard("Email isn't set up on this server, so the agent can't send. You can copy the review link and send it yourself.")
+            NoteCard("Connect Gmail (under the client email draft) so the agent can send follow-ups from your address. Until then, copy the review link and send it yourself.")
+        } else if (agent.sendFrom == "gmail") {
+            Text("The agent sends follow-ups from your connected Gmail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         agent.pauseMessage?.let { NoteCard(it) }
         val run = agent.run
