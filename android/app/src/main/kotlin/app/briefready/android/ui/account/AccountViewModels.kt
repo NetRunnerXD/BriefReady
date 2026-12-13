@@ -20,16 +20,7 @@ data class SignInState(
     val busy: Boolean = false,
     val error: Throwable? = null,
     val done: Boolean = false,
-    /** The server can email a one-time code. */
-    val codeAvailable: Boolean = false,
-    /** Signing in with an emailed code instead of a password. */
-    val usingCode: Boolean = false,
-    /** Where the code went; null until one is sent. */
-    val codeSentTo: String? = null,
-    val code: String = "",
 ) {
-    val canSendCode: Boolean get() = !busy && email.contains('@')
-    val canVerifyCode: Boolean get() = !busy && codeSentTo != null && code.length >= 6
 
     val canSubmit: Boolean get() = !busy && email.contains('@') && (if (creating) password.length >= 10 else password.isNotEmpty())
 }
@@ -43,45 +34,6 @@ class SignInViewModel(private val container: AppContainer) : ViewModel() {
     fun setPassword(v: String) = _state.update { it.copy(password = v, error = null) }
     fun setName(v: String) = _state.update { it.copy(name = v, error = null) }
     fun setCreating(on: Boolean) = _state.update { it.copy(creating = on, error = null, notice = null) }
-    fun setUsingCode(on: Boolean) = _state.update { it.copy(usingCode = on, codeSentTo = null, code = "", error = null, notice = null) }
-    fun setCode(v: String) = _state.update { it.copy(code = v.filter(Char::isDigit).take(10), error = null) }
-    fun changeCodeEmail() = _state.update { it.copy(codeSentTo = null, code = "", error = null) }
-
-    init {
-        viewModelScope.launch {
-            val available = container.codeSignInAvailable()
-            _state.update { it.copy(codeAvailable = available) }
-        }
-    }
-
-    fun sendCode() {
-        val s = _state.value
-        if (!s.canSendCode) return
-        _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            try {
-                container.sendSignInCode(s.email)
-                _state.update { it.copy(busy = false, codeSentTo = s.email.lowercase(), code = "") }
-            } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e) }
-            }
-        }
-    }
-
-    fun verifyCode() {
-        val s = _state.value
-        val email = s.codeSentTo ?: return
-        if (!s.canVerifyCode) return
-        _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            try {
-                container.signInWithCode(email, s.code)
-                _state.update { it.copy(busy = false, code = "", done = true) }
-            } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e) }
-            }
-        }
-    }
 
     /** Google sign-in shows only when the build knows the server's Google client ID. */
     val googleAvailable: Boolean get() = app.briefready.android.BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
