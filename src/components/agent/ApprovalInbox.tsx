@@ -122,7 +122,7 @@ function SendApproval({
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={approve} disabled={busy || !recipient.trim()}>
           <Mail className="h-4 w-4" aria-hidden="true" />
-          {sendMode === "live" ? `Send to ${recipient.trim() || "client"}` : "Approve (Gmail isn't connected, nothing is sent)"}
+          {sendMode === "live" ? `Send to ${recipient.trim() || "client"}` : "Approve (email isn't set up, nothing is sent)"}
         </Button>
         {!editing && (
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)} disabled={busy}>

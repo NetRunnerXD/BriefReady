@@ -5,7 +5,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Which BriefReady server the app talks to. Defaults to the live site; a developer can point it at their own. */
 object ServerAddress {
-    const val DEFAULT = "https://brief-ready-sooty.vercel.app"
+    const val DEFAULT = "https://briefreadygo.cv"
+
+    /** The site's earlier address. It now redirects, so a saved copy is read as the default. */
+    const val OLD_DEFAULT_HOST = "brief-ready-sooty.vercel.app"
 
     /** Hosts allowed over plain http: the emulator's view of the computer, and localhost via `adb reverse`. */
     val LOCAL_HOSTS = setOf("10.0.2.2", "localhost", "127.0.0.1")

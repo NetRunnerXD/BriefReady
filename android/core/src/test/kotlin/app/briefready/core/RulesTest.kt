@@ -41,7 +41,7 @@ class ServerAddressTest {
     private fun ok(input: String) = (ServerAddress.parse(input) as ServerAddress.Result.Ok).url.toString()
 
     @Test fun `adds https and keeps only the origin`() {
-        assertEquals("https://brief-ready-sooty.vercel.app/", ok("brief-ready-sooty.vercel.app"))
+        assertEquals("https://briefreadygo.cv/", ok("briefreadygo.cv"))
         assertEquals("https://example.com/", ok("https://example.com/workspace?x=1#y"))
     }
 

@@ -17,6 +17,7 @@ class AppSettings(context: Context) {
     var server: HttpUrl
         get() = prefs.getString(KEY_SERVER, null)
             ?.let { (ServerAddress.parse(it) as? ServerAddress.Result.Ok)?.url }
+            ?.takeUnless { it.host == ServerAddress.OLD_DEFAULT_HOST }
             ?: defaultServer
         set(value) = prefs.edit().putString(KEY_SERVER, value.toString()).apply()
 

@@ -4,14 +4,9 @@ import { gmailRedirectUri, isGmailSendEnabled, isGoogleOAuthConfigured } from "@
 const env = (vars: Record<string, string | undefined>) => vars as NodeJS.ProcessEnv;
 
 describe("isGmailSendEnabled", () => {
-  it("is off in production unless turned on", () => {
-    expect(isGmailSendEnabled(env({ NODE_ENV: "production" }))).toBe(false);
-    expect(isGmailSendEnabled(env({ NODE_ENV: "production", GMAIL_SEND_ENABLED: "true" }))).toBe(true);
-  });
-
-  it("is on in development unless turned off", () => {
-    expect(isGmailSendEnabled(env({ NODE_ENV: "development" }))).toBe(true);
-    expect(isGmailSendEnabled(env({ NODE_ENV: "development", GMAIL_SEND_ENABLED: "false" }))).toBe(false);
+  it("is off everywhere while the agent sends through Resend", () => {
+    expect(isGmailSendEnabled(env({ NODE_ENV: "production", GMAIL_SEND_ENABLED: "true" }))).toBe(false);
+    expect(isGmailSendEnabled(env({ NODE_ENV: "development" }))).toBe(false);
   });
 });
 

@@ -1,9 +1,13 @@
+const GMAIL_SEND_OFF = true;
+
 /**
  * Sending through the user's Gmail needs Google's restricted-scope verification before
  * the public can use it. Until then production keeps it off: GMAIL_SEND_ENABLED=true
  * turns it on, and it defaults to on only outside production.
  */
 export function isGmailSendEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  // Off for now: the agent sends through the server's own address (Resend). Remove this line to bring Gmail back.
+  if (GMAIL_SEND_OFF) return false;
   const flag = env.GMAIL_SEND_ENABLED?.trim().toLowerCase();
   if (flag === "true" || flag === "1") return true;
   if (flag === "false" || flag === "0") return false;

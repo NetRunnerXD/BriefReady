@@ -89,8 +89,8 @@ export function AgentPanel({
 
       {snapshot.sendMode === "dry_run" && snapshot.enabled && (
         <p className="mt-3 rounded-[var(--radius-control)] border border-unclear/40 bg-unclear-wash p-3 text-[13px] text-ink">
-          Connect Gmail (under the client email draft) so the agent can send follow-ups from your address. Until then, approved emails
-          are saved in the activity list, and you can copy the review link and send it yourself.
+          Email isn&apos;t set up on this server yet, so the agent can&apos;t send. Approved emails are saved in the activity list, and you
+          can copy the review link and send it yourself.
         </p>
       )}
 

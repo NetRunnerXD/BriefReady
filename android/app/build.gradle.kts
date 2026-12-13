@@ -19,7 +19,7 @@ android {
 
         // The server the app talks to until the user changes it in Settings.
         // Override per build: ./gradlew assembleDebug -PbriefreadyServer=http://10.0.2.2:3000
-        val server = (project.findProperty("briefreadyServer") as String?) ?: "https://brief-ready-sooty.vercel.app"
+        val server = (project.findProperty("briefreadyServer") as String?) ?: "https://briefreadygo.cv"
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"$server\"")
 
         // Google sign-in: the server's *web* OAuth client ID (the same GOOGLE_CLIENT_ID the server
