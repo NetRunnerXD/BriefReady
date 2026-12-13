@@ -17,7 +17,7 @@ function notFound() {
 export async function GET(_request: NextRequest, context: Context) {
   const { token } = await context.params;
   if (!TOKEN.test(token)) {
-    return NextResponse.json({ error: "Invalid share token.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
+    return NextResponse.json({ error: "This link is incomplete or mistyped.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
   }
   const record = await getShareRecord(token);
   if (!record) return notFound();
@@ -27,7 +27,7 @@ export async function GET(_request: NextRequest, context: Context) {
 export async function PATCH(request: NextRequest, context: Context) {
   const { token } = await context.params;
   if (!TOKEN.test(token)) {
-    return NextResponse.json({ error: "Invalid share token.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
+    return NextResponse.json({ error: "This link is incomplete or mistyped.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
   }
   const guard = await guardJsonRequest(request, { scope: "review_write", maxBytes: MAX_REVIEW_UPDATE_BYTES });
   if (!guard.ok) return guard.response;
@@ -65,7 +65,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 export async function DELETE(request: NextRequest, context: Context) {
   const { token } = await context.params;
   if (!TOKEN.test(token)) {
-    return NextResponse.json({ error: "Invalid share token.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
+    return NextResponse.json({ error: "This link is incomplete or mistyped.", code: "INVALID_TOKEN" }, { status: 400, headers: PRIVATE });
   }
   if (isForeignOrigin(request)) {
     return NextResponse.json({ error: "Request blocked.", code: "FORBIDDEN_ORIGIN" }, { status: 403, headers: PRIVATE });

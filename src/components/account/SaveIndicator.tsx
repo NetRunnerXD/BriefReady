@@ -50,7 +50,13 @@ export function SaveIndicator({
   }
 
   return (
-    <span className="hidden items-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-graphite lg:inline-flex">
+    // "Saved" can wait for room on wide screens; a problem always shows.
+    <span
+      className={cn(
+        "shrink-0 items-center gap-1.5 px-2 text-[14px] whitespace-nowrap text-graphite",
+        tone === "bad" ? "inline-flex" : "hidden xl:inline-flex"
+      )}
+    >
       <span
         aria-hidden="true"
         className={cn("h-1.5 w-1.5 rounded-full", tone === "ok" ? "bg-confirmed" : tone === "bad" ? "bg-missing" : "bg-unclear")}

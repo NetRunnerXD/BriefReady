@@ -289,7 +289,14 @@ function ClientReviewContent() {
             <nav aria-label="Review steps">
               <ol className="grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
                 {steps.map((s, i) => {
-                  const done = i < stepIndex;
+                  // A check means the step is actually finished, not just passed over.
+                  const done =
+                    i < stepIndex &&
+                    (s.id === "answer"
+                      ? answeredCount === questions.length
+                      : s.id === "confirm"
+                        ? data.requirements.length > 0 && reviewedCount === data.requirements.length
+                        : false);
                   const active = i === stepIndex;
                   return (
                     <li key={s.id}>

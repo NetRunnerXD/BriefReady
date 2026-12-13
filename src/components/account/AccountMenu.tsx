@@ -38,11 +38,11 @@ export function AccountMenu({ account, onSignOut }: { account: AccountState; onS
     return (
       <Link
         href="/signin?next=/workspace"
-        className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 text-[14px] font-semibold text-action hover:bg-sunk"
+        className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-control)] px-2.5 text-[14px] font-semibold text-action hover:bg-sunk"
       >
         <CloudUpload className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden sm:inline">Sign in to sync</span>
-        <span className="sm:hidden">Sign in</span>
+        <span className="hidden xl:inline">Sign in to sync</span>
+        <span className="xl:hidden">Sign in</span>
       </Link>
     );
   }

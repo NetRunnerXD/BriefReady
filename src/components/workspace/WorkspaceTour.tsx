@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { setSectionToursOff } from "./SectionTour";
 import type { Stage } from "@/lib/workspace/stages";
 
 const STORAGE_KEY = "briefready:tour-done";
@@ -286,6 +287,11 @@ export function WorkspaceTour({
     markTourDone();
     onClose();
   };
+  // Skipping means "no tours": the per-page tours stay off too (each page keeps its own "Tour this page").
+  const skip = () => {
+    setSectionToursOff(true);
+    finish();
+  };
 
   const goTo = (i: number) => {
     const next = Math.max(0, Math.min(steps.length - 1, i));
@@ -302,7 +308,7 @@ export function WorkspaceTour({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") finish();
+      if (e.key === "Escape") skip();
       else if (e.key === "ArrowRight" && !last) goTo(index + 1);
       else if (e.key === "ArrowLeft" && index > 0) goTo(index - 1);
     };
@@ -355,7 +361,7 @@ export function WorkspaceTour({
             {!last && (
               <button
                 type="button"
-                onClick={finish}
+                onClick={skip}
                 className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[13px] font-semibold text-graphite hover:bg-sunk hover:text-ink"
               >
                 Skip tour
