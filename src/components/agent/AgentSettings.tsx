@@ -73,7 +73,8 @@ export function AgentSettings({
       return;
     }
     setError(null);
-    const ok = await onSave({ ...draft, allowedRecipients: recipients });
+    // Full autonomy is switched in the agent panel and saved there; keep whatever it is now.
+    const ok = await onSave({ ...draft, fullAutonomy: policy.fullAutonomy, allowedRecipients: recipients });
     setSaved(ok);
   };
 
@@ -86,7 +87,7 @@ export function AgentSettings({
         How the agent works on this project
       </h2>
       <p className="mt-1 text-[14px] text-graphite">
-        {draft.fullAutonomy
+        {policy.fullAutonomy
           ? "Full autonomy is on: the agent emails the client and updates the brief without asking you."
           : "Nothing goes to the client without your approval. These settings shape what the agent drafts."}
       </p>
@@ -206,33 +207,6 @@ export function AgentSettings({
                 />
                 days without a reply
               </div>
-            )}
-          </div>
-
-          <div
-            className={cn(
-              "rounded-[var(--radius-control)] border p-3",
-              draft.fullAutonomy ? "border-missing bg-missing-wash" : "border-rule"
-            )}
-          >
-            <label className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-              <input
-                type="checkbox"
-                checked={draft.fullAutonomy}
-                onChange={(e) => set("fullAutonomy", e.target.checked)}
-              />
-              Full autonomy: let the agent work end to end
-            </label>
-            <p className={hint}>
-              The agent sends every email, including the first one and the sign-off request, and applies the
-              client&apos;s answers to the brief, without waiting for you. It still only emails addresses on the
-              list above, keeps to the daily limit and working hours, and stops on its own when a send is blocked.
-              Turn this off at any time to go back to approving each step. Has no effect in watch-only mode.
-            </p>
-            {draft.fullAutonomy && recipients.length === 0 && (
-              <p className="mt-1 text-[12px] font-semibold text-ink">
-                Add the client&apos;s email address above, or each email will wait for you.
-              </p>
             )}
           </div>
 

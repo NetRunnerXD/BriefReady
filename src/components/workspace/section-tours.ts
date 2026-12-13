@@ -27,6 +27,12 @@ export const SECTION_TOUR_NAMES: Record<SectionTourKey, string> = {
 
 const NAV: SpotStep[] = [
   {
+    target: "aside button",
+    text: "AI agent",
+    title: "Your AI agent",
+    body: "Always at the top. It emails the client, reads their answers and updates the brief. The line under it says what it's doing.",
+  },
+  {
     target: 'aside nav[aria-label="Stages"]',
     title: "Your five stages",
     body: "Work moves from Request to Share. Each stage shows a count of what needs you, and a tick when it's done.",
@@ -108,15 +114,15 @@ export const SECTION_TOURS: Record<SectionTourKey, SpotStep[]> = {
       body: "Show everything, or only the unclear, missing or confirmed items.",
     },
     {
-      target: "main button",
-      text: "Show the client's message",
+      target: "main summary, main section",
+      text: "client's message",
       title: "Check against their words",
       body: "Open the original message to see where each requirement came from.",
     },
     {
-      target: '[id^="req-panel-"]',
+      target: 'main [data-tour="requirement"]',
       title: "Each requirement",
-      body: "Shows what was asked, why it's unclear, and the exact quote it came from. Use the pencil to edit it or the bin to remove it.",
+      body: "Tap one to open it: what was asked, why it's unclear, and the exact quote it came from. Use the pencil to edit it or the bin to remove it.",
     },
     {
       target: "main button",
@@ -270,14 +276,19 @@ export const SECTION_TOURS: Record<SectionTourKey, SpotStep[]> = {
   agent: [
     {
       target: "#agent-panel-title",
-      title: "The agent",
-      body: "It asks the client your open questions, watches for answers and suggests brief updates. It never sends anything without your approval.",
+      title: "Your agent",
+      body: "It emails the client your open questions, reads their answers, updates the brief and asks again until they sign off.",
     },
     {
       target: "main fieldset",
       text: "How much the agent does",
       title: "How much it does on its own",
-      body: "Observe only drafts. Approve each step waits for you before every email or change. Routine steps sends reminders itself, and Full loop also sends follow-up questions.",
+      body: "Observe only drafts. Approve each step waits for you. Routine steps sends reminders itself, and Full loop also sends follow-up questions.",
+    },
+    {
+      target: 'main [role="switch"]',
+      title: "Full autonomy",
+      body: "Turn this on and the agent sends every email and applies the client's answers without waiting for you. It still keeps to your limits.",
     },
     {
       target: "main button",
@@ -295,12 +306,6 @@ export const SECTION_TOURS: Record<SectionTourKey, SpotStep[]> = {
       target: "#agent-settings-title",
       title: "Make it yours",
       body: "Choose who it emails, how emails sound, your sign-off, and its limits.",
-    },
-    {
-      target: "main [role=radiogroup]",
-      text: "Friendly",
-      title: "Tone, with a live preview",
-      body: "Pick Friendly, Formal or Short. The preview beside it shows the email the client will get.",
     },
   ],
   projects: [

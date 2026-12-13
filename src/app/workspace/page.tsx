@@ -1186,6 +1186,52 @@ ${incoming}`;
           aria-label="Workspace"
           className="sticky top-[57px] hidden h-[calc(100vh-57px)] w-60 shrink-0 flex-col border-r border-rule bg-surface p-3 md:flex"
         >
+          {userId && (
+            <button
+              type="button"
+              onClick={() => {
+                setView("agent");
+                window.scrollTo({ top: 0 });
+              }}
+              aria-current={view === "agent" ? "page" : undefined}
+              className={cn(
+                "mb-4 flex w-full items-center gap-3 rounded-[var(--radius-panel)] border p-3 text-left transition-colors",
+                view === "agent"
+                  ? "border-action bg-action text-surface"
+                  : "border-action/30 bg-action-soft text-ink hover:border-action/60"
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                  view === "agent" ? "bg-surface/20" : "bg-action text-surface"
+                )}
+              >
+                <Bot className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">AI agent</span>
+                <span className={cn("block truncate text-[13px]", view === "agent" ? "text-surface/85" : "text-graphite")}>
+                  {(agent.snapshot?.approvals.length ?? 0) > 0
+                    ? `${agent.snapshot!.approvals.length} waiting for you`
+                    : agent.snapshot?.run?.open
+                      ? agent.watching
+                        ? "Watching for the client"
+                        : "Working"
+                      : agent.snapshot?.policy.fullAutonomy
+                        ? "Full autonomy"
+                        : "Ready to run"}
+                </span>
+              </span>
+              {(agent.snapshot?.approvals.length ?? 0) > 0 ? (
+                <span className="min-w-[20px] rounded-full bg-unclear px-1.5 text-center text-[12px] leading-[20px] font-bold tabular-nums text-surface">
+                  {agent.snapshot!.approvals.length}
+                </span>
+              ) : agent.watching ? (
+                <span className="h-2 w-2 rounded-full bg-confirmed" aria-hidden="true" />
+              ) : null}
+            </button>
+          )}
           <nav aria-label="Stages" className="flex-1">
             <p className="mb-3 px-3 text-[14px] font-semibold text-graphite">Project stages</p>
             <ol className="stage-steps">
@@ -1278,31 +1324,6 @@ ${incoming}`;
           )}
 
           <div className="space-y-1 border-t border-rule pt-3">
-            {userId && (
-              <button
-                type="button"
-                onClick={() => {
-                  setView("agent");
-                  window.scrollTo({ top: 0 });
-                }}
-                aria-current={view === "agent" ? "page" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2 text-[15px] font-medium",
-                  view === "agent" ? "bg-sunk text-ink" : "text-graphite hover:bg-sunk hover:text-ink"
-                )}
-              >
-                <Bot className="h-4 w-4" aria-hidden="true" />
-                AI agent
-                {(agent.snapshot?.approvals.length ?? 0) > 0 ? (
-                  <span className="ml-auto min-w-[20px] rounded-full bg-unclear px-1.5 text-center text-[12px] leading-[20px] font-bold tabular-nums text-surface">
-                    {agent.snapshot!.approvals.length}
-                    <span className="sr-only"> waiting for you</span>
-                  </span>
-                ) : agent.watching ? (
-                  <span className="ml-auto h-2 w-2 rounded-full bg-action" aria-label="running" />
-                ) : null}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setView("projects")}
@@ -1414,25 +1435,26 @@ ${incoming}`;
                 : "max-w-5xl"
             )}
           >
-            {section !== "request" && analysis && (
-              <SectionIntro title={intro[section].title} actions={tourButton}>
-                {intro[section].text}
-              </SectionIntro>
-            )}
-
-            {/* On other stages the agent speaks up only when something waits for the owner. */}
-            {userId && section !== "share" && agent.snapshot && agent.snapshot.approvals.length > 0 && (
+            {/* The agent leads every stage: what it is doing, and one tap to it. */}
+            {userId && agent.snapshot && (
               <div className="mb-5">
                 <AgentCallout
                   run={agent.snapshot.run}
                   pendingApprovals={agent.snapshot.approvals.length}
                   enabled={agent.snapshot.enabled}
+                  fullAutonomy={agent.snapshot.policy.fullAutonomy}
                   onOpen={() => {
                     setView("agent");
                     window.scrollTo({ top: 0 });
                   }}
                 />
               </div>
+            )}
+
+            {section !== "request" && analysis && (
+              <SectionIntro title={intro[section].title} actions={tourButton}>
+                {intro[section].text}
+              </SectionIntro>
             )}
 
             {section === "request" && (
@@ -1521,8 +1543,8 @@ ${incoming}`;
                       onRetryWithAi={() => go("request")}
                     />
                   ) : (
-                    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] lg:items-start">
-                      <details className="rounded-[var(--radius-panel)] border border-rule bg-surface lg:hidden">
+                    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] xl:items-start">
+                      <details className="rounded-[var(--radius-panel)] border border-rule bg-surface xl:hidden">
                         <summary className="cursor-pointer px-4 py-3 text-[15px] font-semibold text-ink">
                           Show the client&apos;s message
                         </summary>
@@ -1610,7 +1632,7 @@ ${incoming}`;
                           setReqFilter("all");
                           setFocusReqId(id);
                         }}
-                        className="hidden lg:flex"
+                        className="hidden xl:flex"
                       />
                     </div>
                   )}
@@ -1726,17 +1748,6 @@ ${incoming}`;
 
             {section === "share" && analysis && (
               <div className="space-y-6">
-                {userId && agent.snapshot && (
-                  <AgentCallout
-                    run={agent.snapshot.run}
-                    pendingApprovals={agent.snapshot.approvals.length}
-                    enabled={agent.snapshot.enabled}
-                    onOpen={() => {
-                      setView("agent");
-                      window.scrollTo({ top: 0 });
-                    }}
-                  />
-                )}
                 <ShareTimeline project={activeProject} />
                 {activeProject.shareToken && (
                   <ClientReviewPanel

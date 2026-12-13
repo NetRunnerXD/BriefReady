@@ -481,6 +481,7 @@ function RequirementRow({
   return (
     <li
       ref={rowRef}
+      data-tour="requirement"
       style={{ "--i": index } as React.CSSProperties}
       className={cn(open && "bg-paper/50")}
     >

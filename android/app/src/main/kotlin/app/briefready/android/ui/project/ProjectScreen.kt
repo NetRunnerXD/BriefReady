@@ -129,10 +129,11 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         pager.animateScrollToPage(stage)
     }
     // The brief and share stages need the documents and the agent; fetch them the first time either opens.
-    LaunchedEffect(pager.currentPage, state.documents) {
+    LaunchedEffect(pager.currentPage, state.documents, state.project?.id) {
         val stage = ProjectStage.entries[pager.currentPage]
         if (stage == ProjectStage.BRIEF || stage == ProjectStage.SHARE) vm.loadDocuments()
-        if (stage == ProjectStage.SHARE && state.agent == null) vm.loadAgent()
+        // The agent shows on every stage, so load it as soon as the project opens.
+        if (state.agent == null && state.project?.isPreview == false) vm.loadAgent()
     }
 
     val project = state.project
@@ -206,6 +207,9 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                                         TextButton(onClick = onSignIn) { Text("Sign in") }
                                     }
                                 }
+                                if (ProjectStage.entries[page] != ProjectStage.SHARE && project.counts.requirements > 0) {
+                                    agentBanner(project, state, onOpen = { scope.launch { pager.animateScrollToPage(ProjectStage.SHARE.ordinal) } })
+                                }
                                 when (ProjectStage.entries[page]) {
                                     ProjectStage.REQUEST -> request(project)
                                     ProjectStage.REVIEW -> {
@@ -215,6 +219,7 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                                     ProjectStage.QUESTIONS -> questions(project, state.busy, vm::answer, vm::pick)
                                     ProjectStage.BRIEF -> brief(project, state, vm)
                                     ProjectStage.SHARE -> {
+                                        agentHero(project, state, vm)
                                         client(project, state, vm)
                                         share(project, state, vm)
                                     }

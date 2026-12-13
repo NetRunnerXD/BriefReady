@@ -229,10 +229,10 @@ function ClientReviewContent() {
   const changeCount = data.requirements.filter((r) => approvals[r.id] === "changes_requested").length;
   const approvedCount = reviewedCount - changeCount;
   const sectionClass = "rounded-xl border border-rule bg-surface p-5 sm:p-7";
-  const steps: Array<{ id: ReviewStep; label: string }> = [
-    ...(questions.length > 0 ? [{ id: "answer" as const, label: "Answer questions" }] : []),
-    { id: "confirm", label: "Confirm the scope" },
-    { id: "signoff", label: "Sign off" },
+  const steps: Array<{ id: ReviewStep; label: string; short: string }> = [
+    ...(questions.length > 0 ? [{ id: "answer" as const, label: "Answer questions", short: "Answer" }] : []),
+    { id: "confirm", label: "Confirm the scope", short: "Confirm" },
+    { id: "signoff", label: "Sign off", short: "Sign off" },
   ];
   const current = step === "answer" && questions.length === 0 ? "confirm" : step;
   const stepIndex = steps.findIndex((s) => s.id === current);
@@ -418,7 +418,10 @@ function ClientReviewContent() {
           </section>
         ) : (
           <>
-            <nav aria-label="Review steps">
+            <nav
+              aria-label="Review steps"
+              className="sticky top-0 z-20 -mx-5 border-b border-rule bg-paper/95 px-5 pt-2 pb-3 backdrop-blur-sm sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none"
+            >
               <ol className="grid gap-2" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
                 {steps.map((s, i) => {
                   // A check means the step is actually finished, not just passed over.
@@ -449,7 +452,8 @@ function ClientReviewContent() {
                         >
                           {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : i + 1}
                         </span>
-                        <span className="truncate">{s.label}</span>
+                        <span className="truncate sm:hidden">{s.short}</span>
+                        <span className="hidden truncate sm:inline">{s.label}</span>
                         {done && <span className="sr-only"> (done)</span>}
                       </button>
                     </li>

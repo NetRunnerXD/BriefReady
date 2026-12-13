@@ -203,6 +203,21 @@ export function buildTourSteps({ agent }: { agent: boolean }): TourStep[] {
       points: ["The left bar shows the stages and what needs you.", "The Next step card always says what to do now.", "Press Ctrl+K (⌘K on Mac) to search anything."],
       scene: <WelcomeScene />,
     },
+    ...(agent
+      ? [
+          {
+            id: "agent" as const,
+            title: "Your AI agent does the back-and-forth",
+            text: "Once a request is analyzed, the agent emails the client your open questions, reads their answers, updates the brief and asks again until they sign off.",
+            points: [
+              "It sits at the top of the sidebar and every stage.",
+              "Pick how much it does alone, up to full autonomy.",
+              "Set its tone, sign-off and limits per project.",
+            ],
+            scene: <AgentScene />,
+          } satisfies TourStep,
+        ]
+      : []),
     {
       id: "request",
       stage: "request",
@@ -244,15 +259,6 @@ export function buildTourSteps({ agent }: { agent: boolean }): TourStep[] {
       scene: <ShareScene />,
     },
   ];
-  if (agent) {
-    steps.push({
-      id: "agent",
-      title: "AI agent",
-      text: "Let the agent send your open questions, watch for answers and suggest brief updates. You choose how much it does on its own.",
-      points: ["Open it from the sidebar or the chip at the top.", "Choose its tone, sign-off and limits per project."],
-      scene: <AgentScene />,
-    });
-  }
   steps.push({
     id: "done",
     title: "You're ready",
@@ -324,9 +330,9 @@ export function WorkspaceTour({
         aria-modal="true"
         aria-labelledby="tour-title"
         tabIndex={-1}
-        className="fade-in w-full max-w-lg overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-surface shadow-xl outline-none"
+        className="fade-in max-h-[calc(100dvh-24px)] w-full max-w-lg overflow-y-auto rounded-[var(--radius-panel)] border border-rule bg-surface shadow-xl outline-none"
       >
-        <div className="relative h-44 border-b border-rule bg-sunk" data-paused={playing ? undefined : ""}>
+        <div className="relative h-36 border-b border-rule bg-sunk sm:h-44" data-paused={playing ? undefined : ""}>
           <div key={clipKey} className="h-full">
             {step.scene}
           </div>

@@ -3,6 +3,8 @@ package app.briefready.android.ui.project
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -264,7 +266,6 @@ private fun Totals(label: String, value: String, strong: Boolean = false) {
 internal fun LazyListScope.share(project: ProjectView, state: ProjectState, vm: ProjectViewModel) {
     item(key = "export") { Export(project, state.documents, vm) }
     if (project.isPreview) return
-    item(key = "agent") { Agent(state.agent, state.agentPolicy, state.busy, vm) }
     item(key = "history") { History(state.documents) }
 }
 
@@ -299,64 +300,164 @@ private fun Export(project: ProjectView, docs: ProjectDocuments?, vm: ProjectVie
     }
 }
 
+// Same names and wording as the website.
 private val LEVELS = listOf(
-    "L0" to "Watch only",
-    "L1" to "Ask me each step",
-    "L2" to "Do routine steps",
+    "L0" to "Observe",
+    "L1" to "Approve each step",
+    "L2" to "Routine steps",
     "L3" to "Full loop",
 )
 
+private val LEVEL_DETAIL = mapOf(
+    "L0" to "Drafts each step for you to see. Takes no action.",
+    "L1" to "Sends and changes nothing until you approve it.",
+    "L2" to "Sends reminders on its own. You approve the rest.",
+    "L3" to "Also sends follow-up questions. First email, sign-off and brief changes wait for you.",
+)
+
+/** The agent's round badge, the same mark the website uses. */
+@Composable
+private fun AgentMark(size: androidx.compose.ui.unit.Dp = 40.dp, attention: Boolean = false) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(size)
+            .background(if (attention) LocalBriefColors.current.unclear.fill else MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
+    ) {
+        Text("AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+    }
+}
+
+/** The agent at the top of every stage: what it is doing and one tap to it, like the website's banner. */
+internal fun LazyListScope.agentBanner(project: ProjectView, state: ProjectState, onOpen: () -> Unit) {
+    if (project.isPreview) return
+    val agent = state.agent ?: return
+    if (!agent.enabled) return
+    item(key = "agent-banner") {
+        val pending = agent.approvals.count { it.status == "pending" }
+        val run = agent.run
+        val fullAuto = (state.agentPolicy?.get("fullAutonomy") as? JsonPrimitive)?.content == "true"
+        val attention = pending > 0
+        val title = when {
+            attention -> "$pending ${if (pending == 1) "item waits" else "items wait"} for your approval"
+            run?.open == true -> agentStatus(run.status).removeSuffix(".")
+            else -> "Let the agent clarify this with the client"
+        }
+        val line = when {
+            attention -> "Emails and brief updates the agent drafted."
+            run?.open == true && fullAuto -> "Full autonomy is on. It emails the client and updates the brief by itself."
+            run?.open == true -> "It drafts each step. You approve what goes out."
+            else -> "It emails your open questions, reads the answers and updates the brief until the client signs off."
+        }
+        androidx.compose.material3.Surface(
+            onClick = onOpen,
+            shape = MaterialTheme.shapes.large,
+            color = if (attention) LocalBriefColors.current.unclear.wash else MaterialTheme.colorScheme.primaryContainer,
+            border = androidx.compose.foundation.BorderStroke(1.dp, if (attention) LocalBriefColors.current.unclear.fill.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                AgentMark(attention = attention)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("AI agent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (attention) "Review" else if (run?.open == true) "Open" else "Set up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Stage 5 opens with the agent, as on the website. */
+internal fun LazyListScope.agentHero(project: ProjectView, state: ProjectState, vm: ProjectViewModel) {
+    if (project.isPreview) return
+    item(key = "agent") { Agent(state.agent, state.agentPolicy, state.busy, vm) }
+}
+
 @Composable
 private fun Agent(agent: AgentOverview?, policy: kotlinx.serialization.json.JsonObject?, busy: String?, vm: ProjectViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 12.dp)) {
-        SectionTitle("AI agent")
-        if (agent == null) {
-            Loading()
-            return
-        }
-        if (!agent.enabled) {
-            Text("The agent is switched off on this server.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return
-        }
-        if (agent.sendMode == "dry_run") {
-            NoteCard("Email isn't set up on this server yet, so the agent can't send. Copy the review link and send it yourself.")
-        } else if (agent.sendFrom == "gmail") {
-            Text("The agent sends follow-ups from your connected Gmail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        agent.pauseMessage?.let { NoteCard(it) }
-        val run = agent.run
-        val open = run?.open == true
-        // Before a run starts, the choice is kept here and used when it starts.
-        var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(run?.level ?: "L1") }
-        val level = if (open) run!!.level else picked
-        Text("How much it does on its own", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LEVELS.forEach { (id, label) ->
-                FilterChip(
-                    selected = level == id,
-                    onClick = { if (open) vm.commandAgent("set_level", id) else picked = id },
-                    enabled = busy == null,
-                    label = { Text(label) },
+    val run = agent?.run
+    val open = run?.open == true
+    androidx.compose.material3.OutlinedCard(
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AgentMark(44.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Your clarification agent", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (open && run != null) "Now: ${agentStatus(run.status)}" else "Emails the client your open questions, reads their answers and updates the brief, round after round.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        policy?.let { AutonomyOverride(it, level, busy, vm) }
-        if (run == null || !run.open) {
-            run?.let { Text("Last run ${it.status.replace('_', ' ')} ${When.relative(it.updatedAt)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Button(onClick = { vm.startAgent(level) }, enabled = busy == null) { Text(if (busy == "agent") "Starting" else "Start the agent") }
-        } else {
-            Text(agentStatus(run.status), style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (run.status == "paused") {
-                    OutlinedButton(onClick = { vm.commandAgent("resume") }, enabled = busy == null) { Text("Resume") }
-                } else {
-                    OutlinedButton(onClick = { vm.commandAgent("pause") }, enabled = busy == null) { Text("Pause") }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (agent == null) {
+                Loading()
+                return@Column
+            }
+            if (!agent.enabled) {
+                Text("The agent is switched off on this server.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                return@Column
+            }
+            if (agent.sendMode == "dry_run") {
+                NoteCard("Email isn't set up on this server yet, so the agent can't send. Copy the review link and send it yourself.")
+            }
+            agent.pauseMessage?.let { NoteCard(it) }
+            // Before a run starts, the choice is kept here and used when it starts.
+            var picked by rememberSaveable { mutableStateOf(run?.level ?: "L1") }
+            val level = if (open) run!!.level else picked
+            Text("How much the agent does on its own", style = MaterialTheme.typography.titleSmall)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LEVELS.forEach { (id, label) ->
+                    val selected = level == id
+                    androidx.compose.material3.Surface(
+                        onClick = { if (open) vm.commandAgent("set_level", id) else picked = id },
+                        enabled = busy == null,
+                        shape = MaterialTheme.shapes.small,
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(selected = selected, onClick = null)
+                            Column(Modifier.padding(start = 10.dp)) {
+                                Text(label, style = MaterialTheme.typography.titleSmall)
+                                Text(LEVEL_DETAIL.getValue(id), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
-                TextButton(onClick = { vm.commandAgent("cancel") }, enabled = busy == null) { Text("Stop") }
-                TextButton(onClick = { vm.loadAgent(check = true) }, enabled = busy == null) { Text("Check now") }
+            }
+            policy?.let { AutonomyOverride(it, level, busy, vm) }
+            if (run == null || !run.open) {
+                run?.let { Text("Last run ${it.status.replace('_', ' ')} ${When.relative(it.updatedAt)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Button(onClick = { vm.startAgent(level) }, enabled = busy == null, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy == "agent") "Starting" else if (run != null) "Run the agent again" else "Run agent")
+                }
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (run.status == "paused") {
+                        OutlinedButton(onClick = { vm.commandAgent("resume") }, enabled = busy == null) { Text("Resume") }
+                    } else {
+                        OutlinedButton(onClick = { vm.commandAgent("pause") }, enabled = busy == null) { Text("Pause") }
+                    }
+                    TextButton(onClick = { vm.commandAgent("cancel") }, enabled = busy == null) { Text("Stop agent") }
+                    TextButton(onClick = { vm.loadAgent(check = true) }, enabled = busy == null) { Text("Check now") }
+                }
+            }
+            val pending = agent.approvals.filter { it.status == "pending" }
+            if (pending.isNotEmpty()) {
+                Text("Waiting for you", style = MaterialTheme.typography.titleSmall)
+                pending.forEach { Approval(it, busy, vm) }
             }
         }
-        agent.approvals.filter { it.status == "pending" }.forEach { Approval(it, busy, vm) }
     }
 }
 
@@ -368,7 +469,7 @@ private fun AutonomyOverride(policy: kotlinx.serialization.json.JsonObject, leve
         ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
     var recipients by androidx.compose.runtime.saveable.rememberSaveable(saved) { androidx.compose.runtime.mutableStateOf(saved.joinToString(", ")) }
     androidx.compose.material3.OutlinedCard(
-        colors = if (on) androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f))
+        colors = if (on) androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
         else androidx.compose.material3.CardDefaults.outlinedCardColors(),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -377,7 +478,8 @@ private fun AutonomyOverride(policy: kotlinx.serialization.json.JsonObject, leve
                 Column(Modifier.weight(1f)) {
                     Text("Full autonomy", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Works end to end: sends every email, including the first and the sign-off request, and updates the brief without asking you.",
+                        if (on) "On: it sends every email and applies the client's answers without waiting for you."
+                        else "Let it send every email, including the first and the sign-off, and update the brief on its own.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
