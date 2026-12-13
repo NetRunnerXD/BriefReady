@@ -11,8 +11,8 @@ const STEPS = [
     body: "Every requirement is marked confirmed, unclear or missing. Confirmed ones show the exact line from the client, so you can check them yourself.",
   },
   {
-    title: "Send questions, then share the brief",
-    body: "Send the ranked questions by email, fold the answers back in, and export the brief or share a link for the client to sign off.",
+    title: "Let the agent close the gaps",
+    body: "The AI agent emails the ranked questions, reads the answers and updates the brief. Export it, or share a link for the client to sign off.",
   },
 ];
 

@@ -37,6 +37,10 @@ const FAQ = [
     a: "Wording that different people would read differently, like “modern”, “simple” or “quickly”. Missing means a decision the project needs that the message never mentions, like budget or a launch date.",
   },
   {
+    q: "Will the AI agent email my client without asking?",
+    a: "Only if you let it. By default it drafts each email and waits for your approval. You can allow routine follow-ups, or turn on full autonomy. It only writes to the addresses you list, and you can pause it at any time.",
+  },
+  {
     q: "Can I send the questions straight to my client?",
     a: "Yes. The questions are written to be client-ready and ranked high, medium or low. You can copy them straight into your own email.",
   },

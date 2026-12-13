@@ -1,5 +1,6 @@
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
+import { AgentSection } from "@/components/landing/AgentSection";
 import { MarkupStory } from "@/components/landing/MarkupStory";
 import { ProblemLedger } from "@/components/landing/ProblemLedger";
 import { HowItWorks } from "@/components/landing/HowItWorks";
@@ -22,6 +23,7 @@ export default function LandingPage() {
       <LandingNavbar />
       <main id="main" className="flex-1">
         <HeroSection />
+        <AgentSection />
         <MarkupStory />
         <ProblemLedger />
         <HowItWorks />

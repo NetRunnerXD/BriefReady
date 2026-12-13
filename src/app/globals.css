@@ -717,3 +717,54 @@ html.dark {
   .tour-clip * { animation: none !important; opacity: 1 !important; transform: none !important; }
   .tour-clip .tour-cursor { display: none; }
 }
+
+/* ---- Landing: the AI agent section ---- */
+.agent-orb-ring {
+  background: conic-gradient(from 0deg, #2f6bff, #8aa0f2, #60c887, #2f6bff);
+  animation: agentSpin 10s linear infinite;
+}
+.agent-orb-core {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #8aa0f2 35%, #2f6bff 70%);
+  box-shadow: 0 0 8px 1px rgb(47 107 255 / 0.45);
+  animation: agentBreathe 3.2s ease-in-out infinite;
+}
+.agent-orb-core.is-busy { animation-duration: 0.9s; }
+.agent-orb-spark::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 8px 2px rgb(138 160 242 / 0.9);
+}
+.agent-orb-spark { animation: agentSpin 2.4s linear infinite reverse; }
+
+
+
+.agent-live-dot { box-shadow: 0 0 0 0 rgb(47 107 255 / 0.6); animation: agentPulse 1.6s ease-out infinite; }
+.agent-ping { animation: agentPing 1.4s ease-out 1; }
+.agent-chip { animation: agentPop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+.agent-level-timer { animation: agentTimer 3.8s linear both; }
+.agent-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-graphite, #888);
+  animation: agentBounce 1s ease-in-out infinite;
+}
+
+@keyframes agentSpin { to { transform: rotate(360deg); } }
+@keyframes agentBreathe { 50% { transform: scale(0.88); } }
+@keyframes agentPulse { to { box-shadow: 0 0 0 7px rgb(47 107 255 / 0); } }
+@keyframes agentPing { 0% { box-shadow: 0 0 0 0 rgb(47 107 255 / 0.5); } 100% { box-shadow: 0 0 0 12px rgb(47 107 255 / 0); } }
+@keyframes agentPop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes agentTimer { from { width: 0; } to { width: 100%; } }
+@keyframes agentBounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-stage *, .agent-stage *::before { animation: none !important; transition: none !important; }
+}

@@ -95,7 +95,7 @@ export function HeroSection() {
             className="hero-fade text-[clamp(2rem,3.7vw,3.1rem)] leading-[1.06] font-semibold tracking-[-0.03em] text-balance xl:col-span-5"
             style={{ "--d": "0.85s" } as React.CSSProperties}
           >
-            Turn vague client requests into build-ready specs.
+            Turn vague client requests into signed-off specs.
           </h1>
 
           <form
@@ -178,8 +178,8 @@ export function HeroSection() {
             </ul>
           </div>
           <p className="max-w-[44ch] text-[15px] leading-relaxed text-[var(--hero-muted)]">
-            Paste an email, chat or call notes. BriefReady quotes the line behind every requirement, flags what&apos;s
-            vague or missing, and writes the questions to send back.
+            Paste an email, chat or call notes. BriefReady flags what&apos;s vague or missing, and its AI agent
+            emails the client, reads the answers and updates the brief until it&apos;s signed off.
           </p>
         </div>
       </div>
