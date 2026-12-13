@@ -34,6 +34,25 @@ export function questionsFromContradictions(project: WorkspaceProject): SendEmai
   return out;
 }
 
+/** Requirements changed at the client's request that no email has told them about yet. */
+export function changesToAnnounce(project: WorkspaceProject): Array<{ id: string; title: string }> {
+  const requirements = project.analysis?.requirements ?? [];
+  return Object.entries(project.clientReview?.decisions ?? {})
+    .filter(([, d]) => d.decision === "changes_requested" && d.resolution === "applied" && !d.announced)
+    .map(([id]) => ({ id, title: requirements.find((r) => r.id === id)?.title ?? "" }))
+    .filter((c) => c.title);
+}
+
+function changesLines(changes: Array<{ title: string }>, tone: EmailTone | undefined): string[] {
+  if (!changes.length) return [];
+  const head = pick(tone, {
+    friendly: "I've made the changes you asked for:",
+    formal: "I have made the changes you requested:",
+    brief: "Changed as you asked:",
+  });
+  return [head, ...changes.map((c) => `- ${clientFacingText(c.title)}`), ""];
+}
+
 /** How the owner wants emails to read. All optional, so older callers get the friendly default. */
 export interface EmailStyle {
   tone?: EmailTone;
@@ -96,7 +115,19 @@ export function draftQuestionEmail(
     brief: `Answer here: ${REVIEW_LINK_PLACEHOLDER}`,
   });
 
-  const body = [greeting(project, options.tone), "", intro, "", listed.join("\n") + more, "", linkLine, "", signOff(options.ownerName, options)].join("\n");
+  const changes = options.round === 0 ? [] : changesToAnnounce(project);
+  const body = [
+    greeting(project, options.tone),
+    "",
+    ...changesLines(changes, options.tone),
+    changes.length ? pick(options.tone, { friendly: "A few points still need your answer:", formal: "A few points still need your answer:", brief: "Still open:" }) : intro,
+    "",
+    listed.join("\n") + more,
+    "",
+    linkLine,
+    "",
+    signOff(options.ownerName, options),
+  ].join("\n");
 
   return {
     purpose: "questions",
@@ -108,6 +139,7 @@ export function draftQuestionEmail(
     body,
     questionIds: questions.map((q) => q.id),
     newQuestions,
+    announcedRequirementIds: changes.map((c) => c.id),
   };
 }
 
@@ -116,14 +148,22 @@ export function draftSignoffEmail(
   options: { ownerName: string; recipient: string } & EmailStyle
 ): SendEmailDraft {
   const name = projectDisplayName(project);
+  const changes = changesToAnnounce(project);
   return {
     purpose: "signoff",
     recipient: options.recipient,
-    subject: `Brief ready to sign off: ${name}`,
+    subject: changes.length ? `Brief updated with your changes: ${name}` : `Brief ready to sign off: ${name}`,
     body: [
       greeting(project, options.tone),
       "",
-      pick(options.tone, {
+      ...changesLines(changes, options.tone),
+      changes.length
+        ? pick(options.tone, {
+            friendly: `Could you look over the updated brief for ${name} and approve it, or tell me what else to change?`,
+            formal: `Please review the updated brief for ${name} and either approve it or let me know what else should change.`,
+            brief: `Please approve the updated brief for ${name}, or tell me what else to change.`,
+          })
+        : pick(options.tone, {
         friendly: `The brief for ${name} is up to date with your answers. Could you look it over and approve it, or tell me what to change?`,
         formal: `The brief for ${name} now reflects your answers. Please review it and either approve it or let me know what should change.`,
         brief: `The brief for ${name} is ready. Please approve it or tell me what to change.`,
@@ -135,6 +175,7 @@ export function draftSignoffEmail(
     ].join("\n"),
     questionIds: [],
     newQuestions: [],
+    announcedRequirementIds: changes.map((c) => c.id),
   };
 }
 

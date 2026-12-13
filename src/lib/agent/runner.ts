@@ -20,6 +20,7 @@ import {
   applyWithRetry,
   recheckConsistency,
   rejectProposedUpdate,
+  updateRequirement,
 } from "@/lib/projects/workspace-actions";
 import { createSnapshot, hydrateProjectFromAnalysis } from "@/lib/projects/store";
 import { mergeClientReview } from "@/lib/projects/client-review";
@@ -41,7 +42,15 @@ import { isEnd, isGate, phaseFor, statusFor, transition, type AgentPhase, type A
 import type { AgentDeps } from "./ports";
 import { callTool, analyzeRequest, checkConsistency, draftQuestions, generateOutputs, ingestReply } from "./tools/registry";
 import { draftNudgeEmail, draftSignoffEmail, fillReviewLink } from "./tools/drafting";
-import { ingestClientAnswers } from "./tools/ingest";
+import {
+  appendChange,
+  changeQuestionId,
+  changeRequestItem,
+  conflictQuestionId,
+  ingestClientAnswers,
+  pendingClientFeedback,
+  type ClientFeedback,
+} from "./tools/ingest";
 import { buildOutputs } from "./tools/outputs";
 
 /** The owner's round limit, never above the server's. */
@@ -636,9 +645,12 @@ const PHASES: Record<AgentPhase, (ctx: StepContext) => Promise<StepOutcome>> = {
     const pendingClientProposals = Object.values(saved.project.questionStates).some(
       (s) => s.answeredBy === "client" && s.proposedUpdate?.status === "pending"
     );
+    const feedback = pendingClientFeedback(saved.project);
+    const pendingFeedback = feedback.changes.length + feedback.vagueChanges.length + feedback.conflicts.length > 0;
 
-    if (payload.status === "approved" && !pendingClientProposals) return { signal: "client_signed", isPoll: true, facts, events };
-    if (m.becameChangesRequested) return { signal: "changes_requested", pause: "client_requested_changes", isPoll: true, facts, events };
+    // Anything the client asked for is acted on before their approval is taken as final.
+    if (payload.status === "approved" && !pendingClientProposals && !pendingFeedback) return { signal: "client_signed", isPoll: true, facts, events };
+    if (m.becameChangesRequested || pendingFeedback) return { signal: "changes_requested", isPoll: true, facts, events };
     if (pendingClientProposals) return { signal: "answers_received", isPoll: true, facts, events };
     return { signal: "no_change", isPoll: true, delayMs: MIN_POLL_MS, facts, events };
   },
@@ -646,37 +658,85 @@ const PHASES: Record<AgentPhase, (ctx: StepContext) => Promise<StepOutcome>> = {
   async propose_updates({ deps, run, project }) {
     const now = deps.now();
     const preview = await callTool(ingestReply, {}, { project, analyze: deps.analyze, now });
-    if (preview.draft.items.length === 0) {
+    const feedback = pendingClientFeedback(project);
+
+    // A change the client described becomes a proposed edit; the model words it when it can.
+    const rewrites = new Map<string, string>();
+    for (const c of feedback.changes) {
+      let after: string | null = null;
+      if (deps.rewriteRequirement) {
+        try {
+          after = (await deps.rewriteRequirement({ title: c.title, before: c.before, change: c.note }))?.trim() || null;
+        } catch {
+          after = null;
+        }
+      }
+      rewrites.set(c.requirementId, after && after !== c.before.trim() ? after : appendChange(c.before, c.note));
+    }
+
+    // Store the answers and change notes as sources first, so every proposed change quotes stored text.
+    // Anything unclear (a change with no note, an answer that differs from the owner's) becomes a
+    // question for the client, which the next round sends.
+    let changeItems: UpdateItem[] = [];
+    let clarifications = 0;
+    const saved = await applyWithRetry(deps.projects, run.userId, run.projectId, (p) => {
+      let next = ingestClientAnswers(p, now).project;
+      changeItems = [];
+      clarifications = 0;
+      const fresh = pendingClientFeedback(next);
+      for (const c of fresh.changes) {
+        const built = changeRequestItem(next, c, rewrites.get(c.requirementId) ?? appendChange(c.before, c.note), now);
+        next = built.project;
+        if (built.item) changeItems.push(built.item);
+      }
+      const asked = clarificationQuestions(fresh);
+      for (const q of asked) next = addClarificationQuestion(next, q.question);
+      clarifications = asked.length;
+      if (fresh.vagueChanges.length && next.clientReview) {
+        const decisions = { ...next.clientReview.decisions };
+        for (const v of fresh.vagueChanges) decisions[v.requirementId] = { ...decisions[v.requirementId], handled: true, resolution: "asked" };
+        next = { ...next, clientReview: { ...next.clientReview, decisions } };
+      }
+      return next;
+    });
+    if (!saved.ok) throw new Error(`Couldn't store the client's answers (${saved.reason}).`);
+    const sources = getProjectSources(saved.project);
+    const answerItems = preview.draft.items.length ? verifiedUpdateItems(ingestClientAnswers(saved.project, now).draft.items, sources) : [];
+    const items = [...answerItems, ...verifiedUpdateItems(changeItems, sources)];
+    const draft: ApplyUpdatesDraft = { items, leftOpen: preview.draft.leftOpen };
+    const dropped = preview.draft.items.length + changeItems.length - items.length;
+    const askedNote = clarifications
+      ? ` ${clarifications} point${clarifications === 1 ? " needs" : "s need"} the client to clarify; they go in the next email.`
+      : "";
+
+    if (items.length === 0) {
       return {
         signal: "no_updates",
         events: [
           {
             type: "client_activity",
             actor: "agent",
-            summary: preview.draft.leftOpen.length
-              ? `${preview.draft.leftOpen.length} answer${preview.draft.leftOpen.length === 1 ? " doesn't" : "s don't"} settle the question yet.`
-              : "Nothing in the answers changes the brief.",
-            payload: { leftOpen: preview.draft.leftOpen },
+            summary: clarifications
+              ? `The client's feedback needs clarifying before the brief changes.${askedNote}`
+              : preview.draft.leftOpen.length
+                ? `${preview.draft.leftOpen.length} answer${preview.draft.leftOpen.length === 1 ? " doesn't" : "s don't"} settle the question yet.`
+                : dropped
+                  ? "No change could be quoted exactly, so none is proposed."
+                  : "Nothing in the answers changes the brief.",
+            payload: { leftOpen: preview.draft.leftOpen, clarifications, dropped },
           },
         ],
       };
     }
-    // Store the answers as sources first, so every proposed change quotes stored text.
-    const saved = await applyWithRetry(deps.projects, run.userId, run.projectId, (p) => ingestClientAnswers(p, now).project);
-    if (!saved.ok) throw new Error(`Couldn't store the client's answers (${saved.reason}).`);
-    const items = verifiedUpdateItems(ingestClientAnswers(saved.project, now).draft.items, getProjectSources(saved.project));
-    const draft: ApplyUpdatesDraft = { items, leftOpen: preview.draft.leftOpen };
-    const dropped = preview.draft.items.length - items.length;
-    if (items.length === 0) {
-      return { signal: "no_updates", events: [{ type: "client_activity", actor: "agent", summary: "No change could be quoted exactly, so none is proposed.", payload: { dropped } }] };
-    }
     const policy = resolvePolicy(await deps.store.getPolicy(run.userId, run.projectId));
     const decision = decide("apply_updates", run.level, { fullAutonomy: policy.fullAutonomy });
     if (decision === "refuse") return { pause: "level_locked", events: [] };
+    const changes = items.filter((i) => i.kind === "change_request").length;
+    const what = changes === items.length ? "the client's change requests" : changes ? "the client's answers and change requests" : "the client's answers";
     if (decision === "suggest") {
       return {
         pause: "observe_only",
-        events: [{ type: "suggestion", actor: "agent", summary: `Would update ${items.length} item${items.length === 1 ? "" : "s"} in the brief from the client's answers.`, payload: { draft } }],
+        events: [{ type: "suggestion", actor: "agent", summary: `Would update ${items.length} item${items.length === 1 ? "" : "s"} in the brief from ${what}.${askedNote}`, payload: { draft } }],
       };
     }
     const approval = newApproval(
@@ -684,8 +744,8 @@ const PHASES: Record<AgentPhase, (ctx: StepContext) => Promise<StepOutcome>> = {
       run,
       "apply_updates",
       draft,
-      `Apply ${items.length} update${items.length === 1 ? "" : "s"} from the client's answers`,
-      draft.leftOpen.length ? `${draft.leftOpen.length} answer${draft.leftOpen.length === 1 ? " is" : "s are"} still vague and left open.` : "Each change quotes the client's answer.",
+      `Apply ${items.length} update${items.length === 1 ? "" : "s"} from ${what}`,
+      (draft.leftOpen.length ? `${draft.leftOpen.length} answer${draft.leftOpen.length === 1 ? " is" : "s are"} still vague and left open.` : "Each change quotes the client's words.") + askedNote,
       policy.approvalTtlHours
     );
     return {
@@ -698,11 +758,11 @@ const PHASES: Record<AgentPhase, (ctx: StepContext) => Promise<StepOutcome>> = {
           type: "approval_requested",
           actor: "agent",
           summary: decision === "auto"
-            ? `Applying ${items.length} brief update${items.length === 1 ? "" : "s"} from the client's answers on its own (full autonomy).`
-            : `Proposed ${items.length} brief update${items.length === 1 ? "" : "s"} from the client's answers. Waiting for your approval.`,
+            ? `Applying ${items.length} brief update${items.length === 1 ? "" : "s"} from ${what} on its own (full autonomy).${askedNote}`
+            : `Proposed ${items.length} brief update${items.length === 1 ? "" : "s"} from ${what}. Waiting for your approval.${askedNote}`,
           approvalId: approval.id,
           sourceIds: [...new Set(items.map((i) => i.sourceId))],
-          payload: { dropped },
+          payload: { dropped, clarifications },
         },
       ],
     };
@@ -793,6 +853,38 @@ const PHASES: Record<AgentPhase, (ctx: StepContext) => Promise<StepOutcome>> = {
 // ---------------------------------------------------------------------------------------
 // Approvals
 // ---------------------------------------------------------------------------------------
+
+/** Questions that ask the client to clear up feedback the agent can't act on as it stands. */
+function clarificationQuestions(feedback: ClientFeedback) {
+  const out: Array<{ question: Parameters<typeof addClarificationQuestion>[1] }> = [];
+  for (const v of feedback.vagueChanges) {
+    out.push({
+      question: {
+        id: changeQuestionId(v.requirementId, v.receivedAt),
+        question: `You asked for a change to "${v.title}". What should it say instead?`,
+        priority: "high",
+        impactArea: "Client change request",
+        whyItMatters: "The change can't be made until it's clear what you want.",
+        sourceType: "ambiguity",
+        relatedRequirementIds: [v.requirementId],
+      },
+    });
+  }
+  for (const c of feedback.conflicts) {
+    out.push({
+      question: {
+        id: conflictQuestionId(c.questionId),
+        question: `On "${c.question}", you said "${c.theirs}", but we had noted "${c.ours}". Which one should we go with?`,
+        priority: "high",
+        impactArea: "Conflicting answers",
+        whyItMatters: "The two answers lead to different work, so the brief needs one.",
+        sourceType: "ambiguity",
+        relatedRequirementIds: [],
+      },
+    });
+  }
+  return out;
+}
 
 export interface DecideResult {
   approval: Approval;
@@ -996,6 +1088,22 @@ async function executeSend(
   const result = await deps.mailer.send(mail);
   if (!result.ok) throw new AgentError("SEND_FAILED", `The email didn't go out: ${result.reason}`, 502);
 
+  const announced = draft.announcedRequirementIds ?? [];
+  if (announced.length) {
+    // Told once: later emails don't list the same changes again.
+    await applyWithRetry(deps.projects, run.userId, run.projectId, (p) => {
+      const decisions = { ...(p.clientReview?.decisions ?? {}) };
+      let changed = false;
+      for (const id of announced) {
+        if (decisions[id] && !decisions[id].announced) {
+          decisions[id] = { ...decisions[id], announced: true };
+          changed = true;
+        }
+      }
+      return changed && p.clientReview ? { ...p, clientReview: { ...p.clientReview, decisions } } : null;
+    });
+  }
+
   if (options.enteredRecipient) {
     // The owner typed this address on the approval; keep it for follow-ups on this project.
     const addr = normalizeEmail(options.enteredRecipient);
@@ -1044,6 +1152,30 @@ async function executeApply(
     const sources = getProjectSources(p);
     let next: WorkspaceProject = { ...p, versions: [...p.versions, createSnapshot(p, "Before agent update", AGENT_ACTOR)] };
     for (const item of draft.items) {
+      if (item.kind === "change_request") {
+        const reqId = item.targetRequirementId ?? "";
+        const decision = next.clientReview?.decisions[reqId];
+        const ref = { sourceId: item.sourceId, start: item.start, end: item.end, quote: item.quote };
+        const pending = decision?.decision === "changes_requested" && !decision.handled;
+        const exists = next.analysis?.requirements.some((r) => r.id === reqId);
+        if (!pending || !exists || (selected.has(item.id) && !verifyEvidenceRef(sources, ref))) {
+          skipped++;
+          continue;
+        }
+        if (selected.has(item.id)) {
+          next = updateRequirement(next, reqId, { description: item.after }, "ai_assistant");
+          applied.push(item);
+        }
+        const resolution: "applied" | "kept" = selected.has(item.id) ? "applied" : "kept";
+        next = {
+          ...next,
+          clientReview: next.clientReview && {
+            ...next.clientReview,
+            decisions: { ...next.clientReview.decisions, [reqId]: { ...decision, handled: true, resolution, announced: false } },
+          },
+        };
+        continue;
+      }
       const proposal = next.questionStates[item.questionId]?.proposedUpdate;
       if (!selected.has(item.id)) {
         next = rejectProposedUpdate(next, item.questionId);

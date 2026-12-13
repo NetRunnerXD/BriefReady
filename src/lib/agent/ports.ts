@@ -92,6 +92,11 @@ export interface AgentDeps {
   share: ShareGateway;
   mailer: Mailer;
   analyze: Analyzer;
+  /**
+   * Rewrites a requirement to include the client's requested change. Optional: without it, or
+   * when it returns null, the change is added to the description in the client's words.
+   */
+  rewriteRequirement?: (input: { title: string; before: string; change: string }) => Promise<string | null>;
   /** ISO time; injectable for tests. */
   now: () => string;
   /** Absolute base URL for review links in emails (NEXT_PUBLIC_APP_URL). */

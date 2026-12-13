@@ -63,7 +63,7 @@ const TABLE: Partial<Record<AgentState, Partial<Record<AgentSignal, AgentState>>
     nudge_ready: "waiting_on_client",
     answers_received: "reply_ingested",
     client_signed: "outputs_built",
-    changes_requested: "brief_updated",
+    changes_requested: "reply_ingested",
   },
   reply_ingested: {
     updates_ready: "reply_ingested",
@@ -78,7 +78,7 @@ const TABLE: Partial<Record<AgentState, Partial<Record<AgentSignal, AgentState>>
     nudge_ready: "ready_for_signoff",
     client_signed: "outputs_built",
     answers_received: "reply_ingested",
-    changes_requested: "brief_updated",
+    changes_requested: "reply_ingested",
   },
   outputs_built: { outputs_ready: "done" },
 };

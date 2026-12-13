@@ -179,10 +179,14 @@ export interface SendEmailDraft {
   questionIds: string[];
   /** New questions the round adds to the project when approved (e.g. from a contradiction). */
   newQuestions: Array<{ id: string; question: string; whyItMatters: string; relatedRequirementIds: string[] }>;
+  /** Requirements changed at the client's request that this email tells them about. */
+  announcedRequirementIds?: string[];
 }
 
 export interface UpdateItem {
   id: string;
+  /** "answer": from an answered question (default). "change_request": the client asked to change a requirement. */
+  kind?: "answer" | "change_request";
   questionId: string;
   question: string;
   targetRequirementId?: string;

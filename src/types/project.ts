@@ -256,6 +256,10 @@ export interface ClientRequirementDecision {
   /** The user has dealt with this change request. */
   handled?: boolean;
   receivedAt: string;
+  /** How it was dealt with: the brief changed, or the client was asked what they meant. */
+  resolution?: "applied" | "asked" | "kept";
+  /** The client has been told about the change (it was listed in an email). */
+  announced?: boolean;
 }
 
 /** What the workspace knows about the client's responses on the review link. */
