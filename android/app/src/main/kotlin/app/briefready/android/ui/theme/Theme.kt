@@ -108,12 +108,12 @@ private val BriefTypography = Typography(
     displaySmall = serif(34, 40, FontWeight.Medium, -0.02),
     headlineLarge = serif(30, 36, FontWeight.Medium, -0.02),
     headlineMedium = serif(26, 32, FontWeight.Medium, -0.015),
-    headlineSmall = serif(22, 28, FontWeight.Medium),
-    titleLarge = serif(20, 26, FontWeight.Medium),
-    titleMedium = sans(16, 22, FontWeight.SemiBold),
-    titleSmall = sans(14, 20, FontWeight.SemiBold),
-    bodyLarge = sans(16, 24),
-    bodyMedium = sans(14, 21),
+    headlineSmall = serif(21, 27, FontWeight.Medium),
+    titleLarge = serif(19, 25, FontWeight.Medium),
+    titleMedium = sans(15, 21, FontWeight.SemiBold),
+    titleSmall = sans(14, 19, FontWeight.SemiBold),
+    bodyLarge = sans(15, 23),
+    bodyMedium = sans(14, 20),
     bodySmall = sans(12, 17),
     labelLarge = sans(14, 20, FontWeight.Medium),
     labelMedium = sans(12, 16, FontWeight.Medium),
@@ -121,7 +121,7 @@ private val BriefTypography = Typography(
 )
 
 /** The client's own words: serif, a little roomier than the interface text. */
-val QuoteStyle = serif(17, 27, tracking = 0.0)
+val QuoteStyle = serif(16, 25, tracking = 0.0)
 
 // Small controls are tight, containers softer, sheets softest: the radius says what kind of thing it is.
 private val BriefShapes = Shapes(

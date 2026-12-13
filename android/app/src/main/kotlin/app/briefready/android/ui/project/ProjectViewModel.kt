@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 data class ProjectState(
     val project: ProjectView? = null,
     val loading: Boolean = false,
+    /** Only a pull to refresh shows the spinner; background updates stay quiet. */
+    val pulling: Boolean = false,
     val error: Throwable? = null,
     /** What is being saved right now: a question id, "link", "sync", "handled" or a requirement id. */
     val busy: String? = null,
@@ -36,6 +38,8 @@ data class ProjectState(
     val linkExpiresAt: String? = null,
     /** A one-line note for the snackbar. */
     val message: String? = null,
+    /** When set, the snackbar offers "View", which opens this stage. */
+    val messageStage: Int? = null,
     val askAboutNotifications: Boolean = false,
     /** Brief, spec, checklist, proposal and history; loaded when the Brief or Share stage first opens. */
     val documents: ProjectDocuments? = null,
@@ -102,9 +106,10 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
             _state.update { it.copy(message = "Reloaded.") }
             return
         }
+        _state.update { it.copy(pulling = true) }
         load()
         loadDocuments(force = true)
-        if (_state.value.agent != null) loadAgent()
+        loadAgent()
     }
 
     fun load(checkReplies: Boolean = false) {
@@ -113,12 +118,12 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
         viewModelScope.launch {
             try {
                 val project = container.api.project(id)
-                _state.update { it.copy(project = project, loading = false) }
+                _state.update { it.copy(project = project, loading = false, pulling = false) }
                 // Opening a project that is with the client pulls in anything they sent since.
                 if (checkReplies && project.review.hasLink) checkClient(quiet = true)
             } catch (e: Exception) {
                 container.noteFailure(e)
-                _state.update { it.copy(loading = false, error = e) }
+                _state.update { it.copy(loading = false, pulling = false, error = if (it.project == null) e else it.error) }
             }
         }
     }
@@ -256,6 +261,61 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
 
     // --- AI agent ----------------------------------------------------------------------------
 
+    // --- Live updates while the project is on screen --------------------------------------------
+
+    private var live: kotlinx.coroutines.Job? = null
+    private var agentLoading = false
+
+    /** Keeps the agent's activity and approvals current while the screen is open, without a spinner. */
+    fun startLive() {
+        if (id == PREVIEW_ID || live?.isActive == true) return
+        live = viewModelScope.launch {
+            while (true) {
+                val run = _state.value.agent?.run
+                // While it waits on the client, ask the server to read the review link too, like the website does.
+                val watching = run?.open == true && run.status == "waiting_on_client"
+                refreshAgent(check = watching)
+                kotlinx.coroutines.delay(if (run?.open == true) 15_000 else 60_000)
+            }
+        }
+    }
+
+    fun stopLive() {
+        live?.cancel()
+        live = null
+    }
+
+    /** Fetches the agent; when it did something new, also pulls the project quietly and says what happened. */
+    private suspend fun refreshAgent(check: Boolean) {
+        if (agentLoading || _state.value.busy != null) return
+        agentLoading = true
+        try {
+            val before = _state.value
+            val overview = container.api.agent(id, check)
+            val events = runCatching { container.api.agentEvents(id) }.getOrDefault(before.agentEvents)
+            val policy = before.agentPolicy ?: runCatching { container.api.agentPolicy(id) }.getOrNull()
+            val known = before.agentEvents.map { it.id }.toSet()
+            val fresh = if (before.agent == null) emptyList() else events.filter { it.id !in known }
+            val oldPending = before.agent?.approvals?.filter { it.status == "pending" }?.map { it.id }?.toSet().orEmpty()
+            val newPending = overview.approvals.count { it.status == "pending" && it.id !in oldPending }
+            val note = when {
+                before.agent == null -> null
+                newPending > 0 -> if (newPending == 1) "The agent needs your approval." else "The agent needs $newPending approvals."
+                fresh.isNotEmpty() -> fresh.maxByOrNull { it.at }?.summary?.takeIf { it.isNotBlank() }?.let { "Agent: $it" }
+                else -> null
+            }
+            _state.update { it.copy(agent = overview, agentEvents = events, agentPolicy = policy, message = note ?: it.message, messageStage = if (note != null) ProjectStage.SHARE.ordinal else it.messageStage) }
+            // The agent may have changed the brief or read the client's answers.
+            if (fresh.isNotEmpty()) {
+                runCatching { container.api.project(id) }.getOrNull()?.let { p -> _state.update { it.copy(project = p) } }
+            }
+        } catch (e: Exception) {
+            container.noteFailure(e)
+        } finally {
+            agentLoading = false
+        }
+    }
+
     fun loadAgent(check: Boolean = false) {
         if (id == PREVIEW_ID) return
         viewModelScope.launch {
@@ -329,8 +389,8 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
                 call()
                 _state.update { it.copy(busy = null, message = done) }
                 loadAgent()
-                // An approved update changes the project, so show the new scope.
-                load()
+                // An approved update changes the project, so show the new scope, without the spinner.
+                runCatching { container.api.project(id) }.getOrNull()?.let { p -> _state.update { it.copy(project = p) } }
             } catch (e: Exception) {
                 fail(e)
             }
@@ -343,7 +403,7 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
         _state.update { it.copy(askAboutNotifications = false) }
     }
 
-    fun messageShown() = _state.update { it.copy(message = null) }
+    fun messageShown() = _state.update { it.copy(message = null, messageStage = null) }
 
     // --- Brief, checklist, decisions, proposal ------------------------------------------------
 

@@ -27,8 +27,9 @@ import app.briefready.core.ClientActivity
 import java.util.concurrent.TimeUnit
 
 /**
- * About once an hour, checks every project that has a review link for new client answers,
- * approvals, change requests and comments, and posts a notification when something came in.
+ * Every 15 minutes (Android's shortest interval), checks each project for new agent approvals and,
+ * where there's a review link, for new client answers, approvals, change requests and comments,
+ * and posts a notification when something came in.
  * It only reads the client's responses into the project; it never sends anything to the client.
  */
 class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -37,7 +38,29 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val container = (applicationContext as BriefReadyApplication).container
         if (container.session.value !is Session.SignedIn || !container.settings.notifyReplies) return Result.success()
         return try {
-            val linked = container.api.projects().filter { it.review.hasLink }
+            val all = container.api.projects()
+            // The agent: tell the owner when something new waits for their approval.
+            val prefs = applicationContext.getSharedPreferences("agent-notified", Context.MODE_PRIVATE)
+            val seen = prefs.getStringSet("approvals", emptySet()).orEmpty()
+            val stillPending = mutableSetOf<String>()
+            for (summary in all) {
+                val agent = try {
+                    container.api.agent(summary.id)
+                } catch (e: ApiException) {
+                    if (e.kind == ApiException.Kind.SIGNED_OUT) throw e
+                    continue
+                }
+                val pending = agent.approvals.filter { it.status == "pending" }
+                stillPending += pending.map { it.id }
+                val fresh = pending.count { it.id !in seen }
+                if (fresh > 0) {
+                    val line = if (fresh == 1) "The agent needs your approval." else "The agent needs $fresh approvals."
+                    notify(applicationContext, summary.id, summary.name, line, tag = "agent")
+                }
+            }
+            prefs.edit().putStringSet("approvals", stillPending).apply()
+
+            val linked = all.filter { it.review.hasLink }
             for (summary in linked) {
                 val envelope = try {
                     container.api.syncClient(summary.id)
@@ -65,10 +88,10 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
         const val EXTRA_PROJECT_ID = "app.briefready.extra.PROJECT_ID"
 
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<ReplyCheckWorker>(1, TimeUnit.HOURS)
+            val request = PeriodicWorkRequestBuilder<ReplyCheckWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
         fun cancel(context: Context) {
@@ -88,7 +111,7 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
             Build.VERSION.SDK_INT < 33 ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-        private fun notify(context: Context, projectId: String, projectName: String, line: String) {
+        private fun notify(context: Context, projectId: String, projectName: String, line: String, tag: String = "client") {
             if (!canNotify(context)) return
             val open = Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_PROJECT_ID, projectId)
@@ -105,7 +128,7 @@ class ReplyCheckWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 .setAutoCancel(true)
                 .build()
             try {
-                NotificationManagerCompat.from(context).notify(projectId.hashCode(), notification)
+                NotificationManagerCompat.from(context).notify(tag, projectId.hashCode(), notification)
             } catch (e: SecurityException) {
                 // Permission was withdrawn between the check and the post.
             }

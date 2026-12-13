@@ -324,7 +324,7 @@ private fun AgentMark(size: androidx.compose.ui.unit.Dp = 40.dp, attention: Bool
             .size(size)
             .background(if (attention) LocalBriefColors.current.unclear.fill else MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
     ) {
-        Text("AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+        Text("AI", style = if (size < 36.dp) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
     }
 }
 
@@ -345,9 +345,9 @@ internal fun LazyListScope.agentBanner(project: ProjectView, state: ProjectState
         }
         val line = when {
             attention -> "Emails and brief updates the agent drafted."
-            run?.open == true && fullAuto -> "Full autonomy is on. It emails the client and updates the brief by itself."
-            run?.open == true -> "It drafts each step. You approve what goes out."
-            else -> "It emails your open questions, reads the answers and updates the brief until the client signs off."
+            run?.open == true && fullAuto -> "AI agent, full autonomy"
+            run?.open == true -> "AI agent, you approve each step"
+            else -> "AI agent: emails your questions and updates the brief"
         }
         androidx.compose.material3.Surface(
             onClick = onOpen,
@@ -356,12 +356,11 @@ internal fun LazyListScope.agentBanner(project: ProjectView, state: ProjectState
             border = androidx.compose.foundation.BorderStroke(1.dp, if (attention) LocalBriefColors.current.unclear.fill.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                AgentMark(attention = attention)
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                AgentMark(size = 32.dp, attention = attention)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("AI agent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(title, style = MaterialTheme.typography.titleSmall)
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 Text(if (attention) "Review" else if (run?.open == true) "Open" else "Set up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
@@ -372,11 +371,11 @@ internal fun LazyListScope.agentBanner(project: ProjectView, state: ProjectState
 /** Stage 5 opens with the agent, as on the website. */
 internal fun LazyListScope.agentHero(project: ProjectView, state: ProjectState, vm: ProjectViewModel) {
     if (project.isPreview) return
-    item(key = "agent") { Agent(state.agent, state.agentPolicy, state.busy, vm) }
+    item(key = "agent") { Agent(state.agent, state.agentPolicy, state.busy, vm, state.agentEvents) }
 }
 
 @Composable
-private fun Agent(agent: AgentOverview?, policy: kotlinx.serialization.json.JsonObject?, busy: String?, vm: ProjectViewModel) {
+private fun Agent(agent: AgentOverview?, policy: kotlinx.serialization.json.JsonObject?, busy: String?, vm: ProjectViewModel, events: List<app.briefready.core.AgentEvent> = emptyList()) {
     val run = agent?.run
     val open = run?.open == true
     androidx.compose.material3.OutlinedCard(
@@ -456,6 +455,32 @@ private fun Agent(agent: AgentOverview?, policy: kotlinx.serialization.json.Json
             if (pending.isNotEmpty()) {
                 Text("Waiting for you", style = MaterialTheme.typography.titleSmall)
                 pending.forEach { Approval(it, busy, vm) }
+            }
+            if (events.isNotEmpty()) {
+                RowDivider()
+                Text("Activity", style = MaterialTheme.typography.titleSmall)
+                Text("Updates on its own while this screen is open.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                events.sortedByDescending { it.at }.take(10).forEach { e ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier
+                                .padding(top = 6.dp)
+                                .size(8.dp)
+                                .background(
+                                    if (e.actor == "client") LocalBriefColors.current.confirmed.fill else MaterialTheme.colorScheme.primary,
+                                    androidx.compose.foundation.shape.CircleShape,
+                                ),
+                        )
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(e.summary, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                (if (e.actor == "client") "Client · " else if (e.actor == "user") "You · " else "Agent · ") + When.relative(e.at),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -112,7 +112,7 @@ fun HomeScreen(onNewRequest: () -> Unit, onOpen: (String) -> Unit, onSignIn: () 
                             .sortedByDescending { it.review.needsAttention }
                             .take(3)
                         LazyColumn(
-                            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 112.dp),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             state.error?.let { e -> item { ErrorCard(friendlyMessage(e), actionLabel = "Try again", onAction = vm::refresh) } }
@@ -181,14 +181,14 @@ private fun NeedsYouRow(project: ProjectSummary, onClick: () -> Unit) {
 @Composable
 private fun ProjectRow(project: ProjectSummary, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Text(
                 project.name,
                 style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

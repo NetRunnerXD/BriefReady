@@ -16,6 +16,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -117,8 +122,15 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
+        val stage = state.messageStage
         vm.messageShown()
-        snackbar.showSnackbar(message)
+        val result = snackbar.showSnackbar(
+            message,
+            actionLabel = if (stage != null && stage != pager.currentPage) "View" else null,
+            withDismissAction = stage != null,
+            duration = if (stage != null) SnackbarDuration.Long else SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed && stage != null) pager.animateScrollToPage(stage)
     }
     LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
     // The assistant can ask to open a stage; close it so the stage is visible.
@@ -129,26 +141,33 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         pager.animateScrollToPage(stage)
     }
     // The brief and share stages need the documents and the agent; fetch them the first time either opens.
-    LaunchedEffect(pager.currentPage, state.documents, state.project?.id) {
+    LaunchedEffect(pager.currentPage) {
         val stage = ProjectStage.entries[pager.currentPage]
         if (stage == ProjectStage.BRIEF || stage == ProjectStage.SHARE) vm.loadDocuments()
-        // The agent shows on every stage, so load it as soon as the project opens.
-        if (state.agent == null && state.project?.isPreview == false) vm.loadAgent()
+    }
+    // The agent shows on every stage: keep it live while this screen is in front, and stop when it isn't.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        vm.startLive()
+        onPauseOrDispose { vm.stopLive() }
     }
 
     val project = state.project
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {},
+                title = {
+                    if (project != null) {
+                        Text(project.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    if (project != null) IconButton(onClick = vm::reload) { Icon(Icons.Filled.Refresh, contentDescription = "Reload") }
                     if (project != null && !project.isPreview) {
-                        TextButton(onClick = { assistant = true }) { Text("Assistant") }
+                        TextButton(onClick = { assistant = true }) { Text("Ask") }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Reload") }, onClick = { menu = false; vm.reload() })
                                 DropdownMenuItem(text = { Text("Email the client") }, onClick = { menu = false; vm.openEmail() })
                                 DropdownMenuItem(text = { Text("Record a decision") }, onClick = { menu = false; deciding = true })
                                 DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
@@ -169,7 +188,18 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(
+                    data,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    containerColor = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    dismissActionContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
@@ -184,16 +214,16 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                         selected = pager.currentPage,
                         onSelect = { scope.launch { pager.animateScrollToPage(it) } },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(top = 6.dp))
                     PullToRefreshBox(
-                        isRefreshing = state.loading,
+                        isRefreshing = state.pulling,
                         onRefresh = vm::reload,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                             LazyColumn(
-                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 112.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 if (state.showTour && !project.isPreview && page == pager.currentPage) {
@@ -300,8 +330,8 @@ private fun stagesFor(project: ProjectView): List<Stage> {
 
 @Composable
 private fun ProjectHeader(project: ProjectView) {
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(project.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // The name sits in the top bar; this row is just where the project stands.
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProjectStatusPill(project.status)
             if (project.counts.requirements > 0) ScopeBar(project.counts, Modifier.weight(1f), height = 5)
@@ -346,21 +376,55 @@ private fun LazyListScope.request(project: ProjectView) {
 /** Stage 2 opens with the summary and what to do next, then the scope itself. */
 private fun LazyListScope.overview(project: ProjectView) {
     if (project.summary.isNotBlank()) {
-        item { Text(project.summary, style = MaterialTheme.typography.bodyLarge) }
+        item(key = "summary") {
+            var open by rememberSaveable { mutableStateOf(false) }
+            Sheet {
+                Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Summary", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        project.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (open) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.animateContentSize(),
+                    )
+                    if (project.summary.length > 220) {
+                        Text(
+                            if (open) "Show less" else "Show more",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { open = !open }.padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
     if (project.nextActions.isNotEmpty()) {
         item { SectionTitle("Next steps") }
-        item {
+        item(key = "next-steps") {
+            var all by rememberSaveable { mutableStateOf(false) }
             Sheet {
-                project.nextActions.forEachIndexed { i, action ->
+                val shown = if (all) project.nextActions else project.nextActions.take(3)
+                shown.forEachIndexed { i, action ->
                     if (i > 0) RowDivider()
                     MarkRow(edge = MaterialTheme.colorScheme.primary) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(action.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            Text(action.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
                             PriorityPill(action.priority)
                         }
-                        if (action.detail.isNotBlank()) Text(action.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (action.detail.isNotBlank()) Text(action.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                }
+                if (project.nextActions.size > 3) {
+                    RowDivider()
+                    Text(
+                        if (all) "Show fewer" else "Show all ${project.nextActions.size}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth().clickable { all = !all }.padding(vertical = 12.dp),
+                    )
                 }
             }
         }

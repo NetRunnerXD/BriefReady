@@ -141,17 +141,17 @@ fun StageRail(stages: List<Stage>, selected: Int, onSelect: (Int) -> Unit, modif
                     .background(bg)
                     .clickable(role = Role.Tab) { onSelect(i) }
                     .semantics { this.selected = on }
-                    .padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(start = 6.dp, end = 10.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(20.dp).background(if (on) ink.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    Modifier.size(18.dp).background(if (on) ink.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(if (stage.done && !on) "✓" else "${i + 1}", style = MaterialTheme.typography.labelSmall, color = ink)
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(stage.label, style = MaterialTheme.typography.labelLarge, color = ink)
+                Text(stage.label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
                 if (stage.badge > 0) {
                     Spacer(Modifier.width(6.dp))
                     Box(
@@ -185,9 +185,9 @@ fun MarkRow(edge: Color, modifier: Modifier = Modifier, onClick: (() -> Unit)? =
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 11.dp),
     ) {
-        Box(Modifier.width(3.dp).height(40.dp).background(edge, RoundedCornerShape(2.dp)))
+        Box(Modifier.width(3.dp).height(36.dp).background(edge, RoundedCornerShape(2.dp)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
