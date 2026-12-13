@@ -172,3 +172,27 @@ describe("agent acts on the client's review", () => {
     expect(next[0].text).toContain(req.title);
   });
 });
+
+describe("follow-up round", () => {
+  it("picks up an answer to one of the new questions", async () => {
+    const ctx = setup();
+    const runId = await toSignoff(ctx);
+    const req = (await project(ctx)).analysis!.requirements[1];
+    await clientSubmits(ctx, { requirementApprovals: { [req.id]: "changes_requested" }, overallStatus: "changes_requested" });
+    let r = await runUntil(ctx, runId, ["waiting_on_client"]);
+    expect(r.state).toBe("waiting_on_client");
+
+    const token = (await project(ctx)).shareToken!;
+    const payload = (await ctx.share.get(token))!.payload;
+    const asked = payload.clarificationQuestions.find((q) => q.question.includes(`You asked for a change to "${req.title}"`));
+    expect(asked).toBeTruthy();
+    ctx.advance();
+    await clientSubmits(ctx, { questionAnswers: { [asked!.id]: "Customers should also be able to pay by invoice." } });
+    const before = (await ctx.store.listEvents(USER, { runId })).length;
+    r = await runUntil(ctx, runId, ["ready_for_signoff", "done", "questions_drafted"]);
+    const events = (await ctx.store.listEvents(USER, { runId })).slice(before);
+    const activity = events.find((e) => e.type === "client_activity" && e.actor === "client");
+    expect(activity?.summary).toContain("1 answer");
+    expect((await project(ctx)).questionStates[asked!.id]?.answer).toBe("Customers should also be able to pay by invoice.");
+  });
+});

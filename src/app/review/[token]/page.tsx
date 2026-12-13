@@ -55,6 +55,12 @@ function ClientReviewContent() {
   const [step, setStep] = useState<ReviewStep>("answer");
   const [submitted, setSubmitted] = useState<"approved" | "changes_requested" | "saved" | null>(null);
   const [nameMissing, setNameMissing] = useState(false);
+  // What the client had already settled when the page loaded, so a later round shows only what's new.
+  const [settled, setSettled] = useState<{ answered: string[]; approved: string[]; changed: Record<string, string> }>({
+    answered: [],
+    approved: [],
+    changed: {},
+  });
   const draftKey = `briefready_review_draft_${token}`;
 
   // Keep unsent answers on this device, so closing the tab doesn't lose them.
@@ -79,9 +85,21 @@ function ClientReviewContent() {
           return;
         }
         if (!cancelled) {
-          setData(json as SharedReviewPayload);
-          setAnswers((json as SharedReviewPayload).clientAnswers ?? {});
-          setApprovals((json as SharedReviewPayload).clientApprovals ?? {});
+          const loaded = json as SharedReviewPayload;
+          const savedApprovals = loaded.clientApprovals ?? {};
+          setData(loaded);
+          setSettled({
+            answered: Object.entries(loaded.clientAnswers ?? {}).filter(([, a]) => a.trim()).map(([id]) => id),
+            approved: Object.entries(savedApprovals).filter(([, d]) => d === "approved").map(([id]) => id),
+            changed: Object.fromEntries(
+              Object.entries(savedApprovals)
+                .filter(([, d]) => d === "changes_requested")
+                .map(([id]) => [id, loaded.clientRequirementNotes?.[id]?.trim() ?? ""])
+            ),
+          });
+          setAnswers(loaded.clientAnswers ?? {});
+          // A requirement the client asked to change has been reworked since: it needs a fresh look.
+          setApprovals(Object.fromEntries(Object.entries(savedApprovals).filter(([, d]) => d === "approved")));
           setNotes((json as SharedReviewPayload).clientRequirementNotes ?? {});
           try {
             const saved = JSON.parse(window.localStorage.getItem(`briefready_review_draft_${token}`) ?? "null");
@@ -199,6 +217,13 @@ function ClientReviewContent() {
         : "bg-sunk text-graphite";
   const StatusIcon = data.status === "approved" ? CircleCheck : data.status === "changes_requested" ? CircleAlert : Clock;
   const questions = data.clarificationQuestions;
+  const openQuestions = questions.filter((q) => !settled.answered.includes(q.id));
+  const earlierQuestions = questions.filter((q) => settled.answered.includes(q.id));
+  const followUp = earlierQuestions.length > 0 || settled.approved.length > 0 || Object.keys(settled.changed).length > 0;
+  const openAnswered = openQuestions.filter((q) => (answers[q.id] ?? "").trim()).length;
+  const toReview = data.requirements.filter((r) => !settled.approved.includes(r.id));
+  const alreadyApproved = data.requirements.filter((r) => settled.approved.includes(r.id));
+  const reviewedNow = toReview.filter((r) => approvals[r.id]).length;
   const answeredCount = questions.filter((q) => (answers[q.id] ?? "").trim()).length;
   const reviewedCount = data.requirements.filter((r) => approvals[r.id]).length;
   const changeCount = data.requirements.filter((r) => approvals[r.id] === "changes_requested").length;
@@ -216,6 +241,113 @@ function ClientReviewContent() {
     setFeedback(null);
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
+
+  const requirementItem = (req: (typeof data.requirements)[number]) => {
+                    const decision = approvals[req.id];
+                    return (
+                      <li key={req.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
+                        <div className="min-w-0">
+                          <h3 className="text-[16px] font-semibold text-ink">{clientFacingText(req.title)}</h3>
+                          <p className="mt-1 text-[15px] text-graphite">{clientFacingText(req.description)}</p>
+                          {req.id in settled.changed && (
+                            <p className="mt-2 rounded-[var(--radius-control)] bg-unclear-wash px-2.5 py-1.5 text-[14px] text-ink">
+                              You asked for a change{settled.changed[req.id] ? `: \u201c${settled.changed[req.id]}\u201d` : ""}. Check that it reads right now.
+                            </p>
+                          )}
+                          {req.evidence && (
+                            <details className="mt-2 text-[14px] text-graphite">
+                              <summary className="cursor-pointer hover:text-ink">What you wrote</summary>
+                              <blockquote className="mt-1.5 border-l-2 border-rule-strong pl-3">
+                                <p className="font-serif-display text-[16px] leading-relaxed text-ink">“{req.evidence}”</p>
+                              </blockquote>
+                            </details>
+                          )}
+                        </div>
+                        <div role="group" aria-label={`Decision for ${req.title}`} className="flex items-start gap-2">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-pressed={decision === "approved"}
+                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "approved" }))}
+                            className={cn(
+                              decision === "approved" && "border-confirmed/50 bg-confirmed-wash text-confirmed hover:bg-confirmed-wash"
+                            )}
+                          >
+                            {decision === "approved" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                            Looks right
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-pressed={decision === "changes_requested"}
+                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "changes_requested" }))}
+                            className={cn(
+                              decision === "changes_requested" && "border-unclear/50 bg-unclear-wash text-unclear hover:bg-unclear-wash"
+                            )}
+                          >
+                            Needs a change
+                          </Button>
+                        </div>
+                        {decision === "changes_requested" && (
+                          <div className="fade-in sm:col-span-2">
+                            <label htmlFor={`note-${req.id}`} className="block text-[14px] font-medium text-ink">
+                              What should change?
+                            </label>
+                            <textarea
+                              id={`note-${req.id}`}
+                              rows={2}
+                              value={notes[req.id] ?? ""}
+                              onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
+                              placeholder="For example: we need four pages, not three"
+                              className={cn(inputClasses, "mt-1.5 min-h-[64px] resize-y py-2.5 placeholder:text-graphite")}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  };
+
+  const questionItem = (q: (typeof questions)[number], idx: number) => (
+    <li key={q.id}>
+                      <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[17px] font-semibold text-ink">
+                        <span className="text-graphite tabular-nums">{idx + 1}.</span>
+                        <span>{clientFacingText(q.question)}</span>
+                      </label>
+                      <p className="mt-1 pl-7 text-[15px] text-graphite">{clientFacingText(q.whyItMatters)}</p>
+                      <div className="mt-3 pl-7">
+                        {q.answerOptions && q.answerOptions.length > 0 && (
+                          <div className="mb-2.5 flex flex-wrap gap-2" role="group" aria-label="Suggested answers">
+                            {q.answerOptions.map((opt) => {
+                              const picked = (answers[q.id] ?? "") === opt;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  aria-pressed={picked}
+                                  onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: picked ? "" : opt }))}
+                                  className={cn(
+                                    "rounded-full border px-3 py-1.5 text-[15px] font-medium transition-colors",
+                                    picked ? "border-action bg-action-soft text-action" : "border-rule-strong text-ink hover:bg-sunk"
+                                  )}
+                                >
+                                  {picked && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}
+                                  {clientFacingText(opt)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <textarea
+                          id={`answer-${q.id}`}
+                          rows={2}
+                          value={answers[q.id] ?? ""}
+                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                          placeholder={q.answerOptions?.length ? "Or write your own answer" : "Your answer"}
+                          className={cn(inputClasses, "min-h-[72px] resize-y py-2.5 placeholder:text-graphite")}
+                        />
+                      </div>
+                    </li>
+  );
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -293,9 +425,9 @@ function ClientReviewContent() {
                   const done =
                     i < stepIndex &&
                     (s.id === "answer"
-                      ? answeredCount === questions.length
+                      ? openAnswered === openQuestions.length
                       : s.id === "confirm"
-                        ? data.requirements.length > 0 && reviewedCount === data.requirements.length
+                        ? data.requirements.length > 0 && reviewedNow === toReview.length
                         : false);
                   const active = i === stepIndex;
                   return (
@@ -332,58 +464,31 @@ function ClientReviewContent() {
                   {data.projectDescription || data.brief?.projectOverview.value || ""}
                 </p>
                 <h2 id="questions-heading" className="mt-6 text-[21px] font-semibold text-ink">
-                  A few questions first
+                  {followUp ? "A few more questions" : "A few questions first"}
                 </h2>
                 <p className="mt-1 text-[15px] text-graphite">
-                  These weren&apos;t clear from your message. Pick an answer or write your own; short is fine. Skip
-                  any you&apos;re not sure about.
+                  {followUp
+                    ? "Your answers and changes raised these. Pick an answer or write your own; short is fine."
+                    : "These weren\u2019t clear from your message. Pick an answer or write your own; short is fine. Skip any you\u2019re not sure about."}
                 </p>
                 <p className="mt-2 text-[14px] font-medium tabular-nums text-ink">
-                  {answeredCount} of {questions.length} answered
+                  {openAnswered} of {openQuestions.length} {followUp ? "new " : ""}answered
                 </p>
-                <ol className="mt-5 space-y-7">
-                  {questions.map((q, idx) => (
-                    <li key={q.id}>
-                      <label htmlFor={`answer-${q.id}`} className="flex gap-3 text-[17px] font-semibold text-ink">
-                        <span className="text-graphite tabular-nums">{idx + 1}.</span>
-                        <span>{clientFacingText(q.question)}</span>
-                      </label>
-                      <p className="mt-1 pl-7 text-[15px] text-graphite">{clientFacingText(q.whyItMatters)}</p>
-                      <div className="mt-3 pl-7">
-                        {q.answerOptions && q.answerOptions.length > 0 && (
-                          <div className="mb-2.5 flex flex-wrap gap-2" role="group" aria-label="Suggested answers">
-                            {q.answerOptions.map((opt) => {
-                              const picked = (answers[q.id] ?? "") === opt;
-                              return (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  aria-pressed={picked}
-                                  onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: picked ? "" : opt }))}
-                                  className={cn(
-                                    "rounded-full border px-3 py-1.5 text-[15px] font-medium transition-colors",
-                                    picked ? "border-action bg-action-soft text-action" : "border-rule-strong text-ink hover:bg-sunk"
-                                  )}
-                                >
-                                  {picked && <Check className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}
-                                  {clientFacingText(opt)}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                        <textarea
-                          id={`answer-${q.id}`}
-                          rows={2}
-                          value={answers[q.id] ?? ""}
-                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                          placeholder={q.answerOptions?.length ? "Or write your own answer" : "Your answer"}
-                          className={cn(inputClasses, "min-h-[72px] resize-y py-2.5 placeholder:text-graphite")}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                {openQuestions.length > 0 ? (
+                  <ol className="mt-5 space-y-7">{openQuestions.map((q, idx) => questionItem(q, idx))}</ol>
+                ) : (
+                  <p className="mt-5 rounded-[var(--radius-control)] bg-sunk p-3 text-[15px] text-ink">
+                    No new questions. Thanks for answering them all.
+                  </p>
+                )}
+                {earlierQuestions.length > 0 && (
+                  <details className="mt-7 border-t border-rule pt-4">
+                    <summary className="cursor-pointer text-[15px] font-medium text-graphite hover:text-ink">
+                      Your earlier answers ({earlierQuestions.length})
+                    </summary>
+                    <ol className="mt-5 space-y-7">{earlierQuestions.map((q, idx) => questionItem(q, idx))}</ol>
+                  </details>
+                )}
                 <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
                   <Button onClick={() => goStep("confirm")}>
                     Next: confirm the scope
@@ -420,70 +525,22 @@ function ClientReviewContent() {
                   </Button>
                 </div>
                 <p className="mt-3 text-[14px] font-medium tabular-nums text-ink">
-                  {reviewedCount} of {data.requirements.length} reviewed
+                  {reviewedNow} of {toReview.length} {followUp ? "left to " : ""}reviewed
                   {changeCount > 0 && <span className="text-unclear"> · {changeCount} to change</span>}
                 </p>
-                <ul className="mt-4 divide-y divide-rule border-t border-rule">
-                  {data.requirements.map((req) => {
-                    const decision = approvals[req.id];
-                    return (
-                      <li key={req.id} className="grid gap-3 py-4 sm:grid-cols-[1fr_auto]">
-                        <div className="min-w-0">
-                          <h3 className="text-[16px] font-semibold text-ink">{clientFacingText(req.title)}</h3>
-                          <p className="mt-1 text-[15px] text-graphite">{clientFacingText(req.description)}</p>
-                          {req.evidence && (
-                            <details className="mt-2 text-[14px] text-graphite">
-                              <summary className="cursor-pointer hover:text-ink">What you wrote</summary>
-                              <blockquote className="mt-1.5 border-l-2 border-rule-strong pl-3">
-                                <p className="font-serif-display text-[16px] leading-relaxed text-ink">“{req.evidence}”</p>
-                              </blockquote>
-                            </details>
-                          )}
-                        </div>
-                        <div role="group" aria-label={`Decision for ${req.title}`} className="flex items-start gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            aria-pressed={decision === "approved"}
-                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "approved" }))}
-                            className={cn(
-                              decision === "approved" && "border-confirmed/50 bg-confirmed-wash text-confirmed hover:bg-confirmed-wash"
-                            )}
-                          >
-                            {decision === "approved" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                            Looks right
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            aria-pressed={decision === "changes_requested"}
-                            onClick={() => setApprovals((prev) => ({ ...prev, [req.id]: "changes_requested" }))}
-                            className={cn(
-                              decision === "changes_requested" && "border-unclear/50 bg-unclear-wash text-unclear hover:bg-unclear-wash"
-                            )}
-                          >
-                            Needs a change
-                          </Button>
-                        </div>
-                        {decision === "changes_requested" && (
-                          <div className="fade-in sm:col-span-2">
-                            <label htmlFor={`note-${req.id}`} className="block text-[14px] font-medium text-ink">
-                              What should change?
-                            </label>
-                            <textarea
-                              id={`note-${req.id}`}
-                              rows={2}
-                              value={notes[req.id] ?? ""}
-                              onChange={(e) => setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))}
-                              placeholder="For example: we need four pages, not three"
-                              className={cn(inputClasses, "mt-1.5 min-h-[64px] resize-y py-2.5 placeholder:text-graphite")}
-                            />
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                {toReview.length > 0 ? (
+                  <ul className="mt-4 divide-y divide-rule border-t border-rule">{toReview.map((req) => requirementItem(req))}</ul>
+                ) : (
+                  <p className="mt-4 rounded-[var(--radius-control)] bg-sunk p-3 text-[15px] text-ink">Everything here is approved.</p>
+                )}
+                {alreadyApproved.length > 0 && (
+                  <details className="mt-6 border-t border-rule pt-4">
+                    <summary className="cursor-pointer text-[15px] font-medium text-graphite hover:text-ink">
+                      Already approved ({alreadyApproved.length})
+                    </summary>
+                    <ul className="mt-2 divide-y divide-rule">{alreadyApproved.map((req) => requirementItem(req))}</ul>
+                  </details>
+                )}
                 <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-rule pt-5">
                   {questions.length > 0 && (
                     <Button variant="quiet" onClick={() => goStep("answer")}>
@@ -495,9 +552,9 @@ function ClientReviewContent() {
                     Next: sign off
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                  {reviewedCount < data.requirements.length && (
+                  {reviewedNow < toReview.length && (
                     <p className="text-[14px] text-graphite">
-                      {data.requirements.length - reviewedCount} not reviewed yet. They stay open.
+                      {toReview.length - reviewedNow} not reviewed yet. They stay open.
                     </p>
                   )}
                 </div>
