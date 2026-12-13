@@ -199,6 +199,12 @@ data class GmailStatus(val enabled: Boolean = false, val connected: Boolean = fa
 internal data class GmailConnect(val url: String)
 
 @Serializable
+data class EmailSendStatus(val available: Boolean = false)
+
+@Serializable
+data class EmailSent(val status: String = "", val sentAt: String? = null)
+
+@Serializable
 data class GmailSent(val status: String = "", val sentAt: String? = null, val session: String? = null)
 
 internal const val GMAIL_HEADER = "x-gmail-session"

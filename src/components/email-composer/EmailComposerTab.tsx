@@ -10,10 +10,7 @@ import {
   Minimize2,
   Maximize2,
   ShieldAlert,
-  CheckCircle2,
   X,
-  Link2,
-  Unlink,
   Loader2,
 } from "lucide-react";
 import {
@@ -61,28 +58,16 @@ export function EmailComposerTab({
     })
   );
 
-  const [gmailStatus, setGmailStatus] = useState<{
-    enabled: boolean;
-    connected: boolean;
-    configured: boolean;
-    signedIn: boolean;
-  }>({ enabled: false, connected: false, configured: false, signedIn: false });
+  const [sendStatus, setSendStatus] = useState<{ available: boolean; signedIn: boolean }>({ available: false, signedIn: false });
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendHistory, setSendHistory] = useState<SentEmailRecord[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/google/status")
+    fetch("/api/email/send")
       .then((r) => r.json())
-      .then((d) =>
-        setGmailStatus({
-          enabled: Boolean(d.enabled),
-          connected: Boolean(d.connected),
-          configured: Boolean(d.configured),
-          signedIn: Boolean(d.signedIn),
-        })
-      )
+      .then((d) => setSendStatus({ available: Boolean(d.available), signedIn: Boolean(d.signedIn) }))
       .catch(() => {});
   }, []);
 
@@ -178,7 +163,7 @@ export function EmailComposerTab({
       });
       const data = await res.json();
       if (!res.ok) {
-        const msg = data?.error ?? "Failed to send email via Gmail.";
+        const msg = data?.error ?? "The email didn't go out. Try again.";
         setSendHistory((prev) => [
           {
             id: idempotencyKey,
@@ -202,7 +187,7 @@ export function EmailComposerTab({
       setSendHistory((prev) => [
         {
           id: idempotencyKey,
-          gmailMessageId: data.gmailMessageId,
+          gmailMessageId: data.messageId,
           recipient: draft.recipient,
           cc: draft.cc,
           bcc: draft.bcc,
@@ -215,10 +200,7 @@ export function EmailComposerTab({
         ...prev,
       ]);
       setShowConfirmModal(false);
-      onFeedback(
-        "success",
-        `Email sent via Gmail (Message ID: ${data.gmailMessageId}).`
-      );
+      onFeedback("success", `Email sent to ${draft.recipient.trim()}. Replies come to your inbox.`);
     } catch {
       onFeedback("error", "Network error while sending email.");
     } finally {
@@ -226,18 +208,13 @@ export function EmailComposerTab({
     }
   };
 
-  const handleDisconnectGmail = async () => {
-    await fetch("/api/auth/google/disconnect", { method: "POST" });
-    setGmailStatus((prev) => ({ ...prev, connected: false }));
-    onFeedback("success", "Gmail disconnected.");
-  };
-
-  // Sending through Gmail is available here, but only to people with an account.
-  const needsAccount = gmailStatus.enabled && gmailStatus.configured && !gmailStatus.signedIn;
+  // Sending needs an account: replies go to the sender's own email.
+  const needsAccount = sendStatus.available && !sendStatus.signedIn;
+  const canSend = sendStatus.available && sendStatus.signedIn;
 
   return (
     <div className="space-y-4">
-      {/* Gmail Connection Bar */}
+      {/* Sending bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-surface p-4">
         <div className="flex items-center gap-2.5">
           <Mail className="h-4 w-4 text-action" aria-hidden="true" />
@@ -247,60 +224,28 @@ export function EmailComposerTab({
             </h3>
             <p className="text-[13px] text-graphite">
               {needsAccount
-                ? "You need to create an account to send email with Gmail. You can still copy the email and send it from your own mail app."
-                : gmailStatus.enabled
-                ? "Drafts are grounded in confirmed project context. Explicit confirmation is required before sending."
+                ? "Create an account to send from here. You can still copy the email and send it from your own mail app."
+                : canSend
+                ? "Sends under your name from BriefReady's address. Replies come to your inbox."
                 : "Drafts are grounded in confirmed project context. Copy the email to send it from your own mail app."}
             </p>
           </div>
         </div>
 
-        {gmailStatus.enabled && (
+        {needsAccount && (
           <div className="flex items-center gap-2">
-            {gmailStatus.connected ? (
-              <>
-                <span className="inline-flex items-center gap-1 rounded-full border border-confirmed/35 bg-confirmed-wash px-2.5 py-1 text-[13px] font-medium text-confirmed">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-confirmed" aria-hidden="true" />
-                  Gmail connected
-                </span>
-                <button
-                  type="button"
-                  onClick={handleDisconnectGmail}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rule bg-surface px-2.5 py-1.5 text-[13px] font-medium text-graphite hover:bg-sunk"
-                >
-                  <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
-                  Disconnect
-                </button>
-              </>
-            ) : needsAccount ? (
-              // Gmail is connected to a BriefReady account, so signed-out visitors need one first.
-              <>
-                <a
-                  href={`/signup?next=${encodeURIComponent("/workspace")}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
-                >
-                  Create account
-                </a>
-                <a
-                  href={`/signin?next=${encodeURIComponent("/workspace")}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-sunk"
-                >
-                  Sign in
-                </a>
-              </>
-            ) : gmailStatus.configured ? (
-              <a
-                href="/api/auth/google"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
-              >
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Connect Gmail
-              </a>
-            ) : (
-              <span className="rounded-lg border border-rule bg-sunk px-2.5 py-1 text-[13px] text-graphite">
-                Gmail OAuth not configured (Copy/Draft mode active)
-              </span>
-            )}
+            <a
+              href={`/signup?next=${encodeURIComponent("/workspace")}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-action bg-action-soft px-3 py-1.5 text-[13px] font-semibold text-action hover:bg-action-soft"
+            >
+              Create account
+            </a>
+            <a
+              href={`/signin?next=${encodeURIComponent("/workspace")}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rule bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink hover:bg-sunk"
+            >
+              Sign in
+            </a>
           </div>
         )}
       </div>
@@ -468,14 +413,14 @@ export function EmailComposerTab({
             </button>
           </div>
 
-          {gmailStatus.enabled && gmailStatus.signedIn && (
+          {canSend && (
             <button
               type="button"
               onClick={handleOpenSendConfirm}
               className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              Review &amp; Send via Gmail
+              Review &amp; send
             </button>
           )}
         </div>
@@ -508,9 +453,6 @@ export function EmailComposerTab({
               </div>
               <p className="mt-1 text-[13px] text-graphite">
                 {new Date(item.sentAt).toLocaleString()}
-                {item.gmailMessageId
-                  ? ` • Gmail ID: ${item.gmailMessageId}`
-                  : ""}
                 {item.error ? ` • Error: ${item.error}` : ""}
               </p>
             </div>
@@ -568,11 +510,7 @@ export function EmailComposerTab({
               </div>
             </div>
 
-            {!gmailStatus.connected && (
-              <p className="mt-3 rounded-lg bg-unclear-wash px-3 py-2 text-[13px] text-unclear">
-                Gmail is not connected yet. Connect Gmail first, or use Copy email to send from your mail client.
-              </p>
-            )}
+
 
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -584,7 +522,7 @@ export function EmailComposerTab({
               </button>
               <button
                 type="button"
-                disabled={isSending || !gmailStatus.connected}
+                disabled={isSending || !canSend}
                 onClick={handleConfirmSend}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-2 text-[13px] font-semibold text-action-ink hover:bg-action-hover disabled:bg-rule-strong"
               >
@@ -596,7 +534,7 @@ export function EmailComposerTab({
                 ) : (
                   <>
                     <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    Confirm &amp; Send via Gmail
+                    Confirm and send
                   </>
                 )}
               </button>

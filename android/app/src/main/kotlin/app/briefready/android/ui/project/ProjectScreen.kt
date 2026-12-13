@@ -228,7 +228,7 @@ fun ProjectScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     }
 
     if (assistant && project != null) AssistantSheet(state, vm, onDismiss = { assistant = false })
-    if (state.emailOpen) EmailComposer(state.email, state.busy, state.gmail, vm, onDismiss = vm::closeEmail)
+    if (state.emailOpen) EmailComposer(state.email, state.busy, state.canSendEmail, vm, onDismiss = vm::closeEmail)
     val gmailContext = LocalContext.current
     LaunchedEffect(state.gmailConnectUrl) {
         val url = state.gmailConnectUrl ?: return@LaunchedEffect

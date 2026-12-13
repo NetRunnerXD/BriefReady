@@ -53,6 +53,8 @@ data class ProjectState(
     val emailOpen: Boolean = false,
     /** Whether this server sends through Gmail and this phone holds a connection for the account. */
     val gmail: GmailStatus? = null,
+    /** The server can send the client email itself. */
+    val canSendEmail: Boolean = false,
     /** Google's consent page to open in the browser; the screen opens it and clears it. */
     val gmailConnectUrl: String? = null,
     val chat: List<ChatTurn> = emptyList(),
@@ -380,6 +382,7 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
     fun openEmail() {
         _state.update { it.copy(emailOpen = true) }
         loadGmail()
+        loadEmailSend()
     }
 
     private fun loadGmail() {
@@ -415,6 +418,28 @@ class ProjectViewModel(private val container: AppContainer, saved: SavedStateHan
 
     /** One key per draft, so a double tap or a retry after a timeout never sends twice. */
     private var sendKey: String = java.util.UUID.randomUUID().toString()
+
+    private fun loadEmailSend() {
+        viewModelScope.launch {
+            val status = runCatching { container.api.emailSendStatus() }.getOrNull() ?: return@launch
+            _state.update { it.copy(canSendEmail = status.available) }
+        }
+    }
+
+    fun sendEmail() {
+        val draft = _state.value.email ?: return
+        if (_state.value.busy != null) return
+        _state.update { it.copy(busy = "email_send") }
+        viewModelScope.launch {
+            try {
+                container.api.emailSend(draft, sendKey)
+                sendKey = java.util.UUID.randomUUID().toString()
+                _state.update { it.copy(busy = null, email = null, emailOpen = false, message = "Sent to ${draft.recipient.trim()}. Replies come to your inbox.") }
+            } catch (e: Exception) {
+                fail(e)
+            }
+        }
+    }
 
     fun sendWithGmail() {
         val draft = _state.value.email ?: return

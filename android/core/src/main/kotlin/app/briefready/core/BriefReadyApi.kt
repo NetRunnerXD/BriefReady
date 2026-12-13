@@ -379,6 +379,23 @@ class BriefReadyApi(
         call<JsonObject>(request("api/mobile/gmail", "DELETE", null))
     }
 
+    /** Whether the server can send the client email (from its own address, under the user's name). */
+    suspend fun emailSendStatus(): EmailSendStatus = call(builder("api/mobile/email", auth = true).get().build())
+
+    /** Sends [draft] from the server's address under the user's name; replies go to the user. */
+    suspend fun emailSend(draft: EmailDraft, idempotencyKey: String): EmailSent {
+        val body = buildJsonObject {
+            put("recipient", draft.recipient)
+            put("cc", draft.cc)
+            put("bcc", draft.bcc)
+            put("subject", draft.subject)
+            put("body", draft.body)
+            put("confirmedByUser", true)
+            put("idempotencyKey", idempotencyKey)
+        }
+        return call(post("api/mobile/email", body))
+    }
+
     /**
      * Sends [draft] through the connected Gmail. Returns a refreshed sealed connection to store, if the
      * server renewed it. A lost connection fails with status 401 and kind INVALID, not a sign-out.

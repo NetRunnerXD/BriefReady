@@ -62,7 +62,6 @@ import app.briefready.android.ui.theme.LocalBriefColors
 import app.briefready.core.AssistantAction
 import app.briefready.core.BriefField
 import app.briefready.core.EmailDraft
-import app.briefready.core.GmailStatus
 import app.briefready.core.ExportDoc
 import app.briefready.core.ProposalEstimate
 import kotlinx.serialization.json.buildJsonObject
@@ -288,7 +287,7 @@ private val TONES = listOf("professional" to "Professional", "friendly" to "Frie
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EmailComposer(draft: EmailDraft?, busy: String?, gmail: GmailStatus?, vm: ProjectViewModel, onDismiss: () -> Unit) {
+internal fun EmailComposer(draft: EmailDraft?, busy: String?, canSend: Boolean, vm: ProjectViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var confirmSend by remember { mutableStateOf(false) }
     var needRecipient by remember { mutableStateOf(false) }
@@ -331,24 +330,14 @@ internal fun EmailComposer(draft: EmailDraft?, busy: String?, gmail: GmailStatus
                 )
                 OutlinedTextField(draft.subject, { vm.editEmail(draft.copy(subject = it)) }, label = { Text("Subject") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(draft.body, { vm.editEmail(draft.copy(body = it)) }, label = { Text("Message") }, modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp))
-                val gmailReady = gmail?.enabled == true && gmail.connected
-                if (gmail?.enabled == true) {
-                    if (gmail.connected) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Sends from your connected Gmail.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                            TextButton(onClick = vm::disconnectGmail, enabled = busy == null) { Text("Disconnect") }
-                        }
-                    } else {
-                        Text("Connect Gmail to send from your own address without leaving the app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                if (canSend) {
+                    Text("Sends under your name from BriefReady's address. Replies come to your inbox.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 20.dp)) {
-                    if (gmailReady) {
+                    if (canSend) {
                         Button(onClick = { if (draft.recipient.isBlank()) needRecipient = true else confirmSend = true }, enabled = busy == null) {
-                            Text(if (busy == "gmail_send") "Sending" else "Send with Gmail")
+                            Text(if (busy == "email_send") "Sending" else "Send")
                         }
-                    } else if (gmail?.enabled == true) {
-                        Button(onClick = vm::connectGmail, enabled = busy == null) { Text(if (busy == "gmail") "Opening Google" else "Connect Gmail") }
                     }
                     val openMail = {
                         val uri = Uri.parse("mailto:" + Uri.encode(draft.recipient.trim()))
@@ -360,7 +349,7 @@ internal fun EmailComposer(draft: EmailDraft?, busy: String?, gmail: GmailStatus
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, draft.subject).putExtra(Intent.EXTRA_TEXT, draft.body), draft.subject))
                         }
                     }
-                    if (gmail?.enabled == true) OutlinedButton(onClick = openMail) { Text("Open in mail app") }
+                    if (canSend) OutlinedButton(onClick = openMail) { Text("Open in mail app") }
                     else Button(onClick = openMail) { Text("Open in mail app") }
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
@@ -368,8 +357,8 @@ internal fun EmailComposer(draft: EmailDraft?, busy: String?, gmail: GmailStatus
                     AlertDialog(
                         onDismissRequest = { confirmSend = false },
                         title = { Text("Send this email?") },
-                        text = { Text("It goes from your Gmail to ${draft.recipient.trim()} now: \"${draft.subject}\"") },
-                        confirmButton = { Button(onClick = { confirmSend = false; vm.sendWithGmail() }) { Text("Send") } },
+                        text = { Text("It goes to ${draft.recipient.trim()} now: \"${draft.subject}\"") },
+                        confirmButton = { Button(onClick = { confirmSend = false; vm.sendEmail() }) { Text("Send") } },
                         dismissButton = { TextButton(onClick = { confirmSend = false }) { Text("Cancel") } },
                     )
                 }
