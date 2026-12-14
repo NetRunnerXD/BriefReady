@@ -324,7 +324,12 @@ private fun AgentMark(size: androidx.compose.ui.unit.Dp = 40.dp, attention: Bool
             .size(size)
             .background(if (attention) LocalBriefColors.current.unclear.fill else MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape),
     ) {
-        Text("AI", style = if (size < 36.dp) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary)
+        androidx.compose.material3.Icon(
+            painter = androidx.compose.ui.res.painterResource(app.briefready.android.R.drawable.ic_agent),
+            contentDescription = null,
+            tint = if (attention) LocalBriefColors.current.unclear.ink else MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.size(size * 0.55f),
+        )
     }
 }
 
