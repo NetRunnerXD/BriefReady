@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { Wordmark } from "@/components/landing/Wordmark";
 import { NAV_LINKS } from "@/components/landing/nav-links";
 import { NavAccountLink } from "@/components/landing/AccountAware";
+import { TO_WORKSPACE } from "@/lib/view-transitions";
 
 
 export function LandingNavbar() {
@@ -93,12 +94,13 @@ export function LandingNavbar() {
           {inverse ? (
             <Link
               href="/workspace"
+              transitionTypes={TO_WORKSPACE}
               className="hidden h-9 items-center rounded-full border border-white/35 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
             >
               Open workspace
             </Link>
           ) : (
-            <ButtonLink href="/workspace" variant="secondary" size="sm" className="hidden sm:inline-flex">
+            <ButtonLink href="/workspace" transitionTypes={TO_WORKSPACE} variant="secondary" size="sm" className="hidden sm:inline-flex">
               Open workspace
             </ButtonLink>
           )}
@@ -132,7 +134,7 @@ export function LandingNavbar() {
               </a>
             ))}
           </nav>
-          <ButtonLink href="/workspace" className="w-full" onClick={() => setMobileOpen(false)}>
+          <ButtonLink href="/workspace" transitionTypes={TO_WORKSPACE} className="w-full" onClick={() => setMobileOpen(false)}>
             Open workspace
           </ButtonLink>
           <NavAccountLink inverse={false} className="mt-2 flex w-full justify-center" />

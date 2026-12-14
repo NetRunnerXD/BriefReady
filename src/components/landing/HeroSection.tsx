@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { TO_WORKSPACE } from "@/lib/view-transitions";
 import {
   ArrowRight,
   FileText,
@@ -25,7 +26,8 @@ const OUTPUTS = [
 export function HeroSection() {
   const router = useRouter();
   const heroRef = useRef<HTMLElement>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // Pending only while the navigation runs, so the button is ready again if you come back.
+  const [submitting, startOpening] = useTransition();
 
   // Scroll-driven depth: publish how far the hero has scrolled away as --p (0 to 1).
   useEffect(() => {
@@ -51,13 +53,12 @@ export function HeroSection() {
   const submit = () => {
     // Opens the workspace with a sample request filled in, so there's something to see straight away.
     const text = SAMPLE_BAKERY_REQUEST;
-    setSubmitting(true);
     try {
       window.sessionStorage.setItem(PREFILL_KEY, text);
     } catch {
       // Storage can be blocked; the workspace still opens.
     }
-    router.push("/workspace");
+    startOpening(() => router.push("/workspace", { transitionTypes: TO_WORKSPACE }));
   };
 
   return (
@@ -120,15 +121,15 @@ export function HeroSection() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-5 sm:items-end">
+          <div className="flex flex-col items-stretch gap-5">
             <button
               type="button"
               onClick={submit}
               disabled={submitting}
-              className="hero-fade group inline-flex h-13 shrink-0 items-center justify-center gap-2 self-start rounded-full sm:self-end bg-[#2f6bff] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#4a7fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-70"
+              className="hero-fade group inline-flex h-13 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[#2f6bff] px-8 text-[16px] font-semibold text-white transition-colors hover:bg-[#4a7fff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-70"
               style={{ "--d": "1s" } as React.CSSProperties}
             >
-              {submitting ? "Opening workspace" : "Get started"}
+              {submitting ? "Opening workspace" : "Go to Workspace"}
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
                 aria-hidden="true"

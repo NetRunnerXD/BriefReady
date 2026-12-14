@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { TO_WORKSPACE } from "@/lib/view-transitions";
 import { Button } from "@/components/ui/Button";
 import { TextAreaField } from "@/components/ui/Field";
 import { SAMPLE_BAKERY_REQUEST } from "@/lib/sample-request";
@@ -20,7 +21,8 @@ export function AnalyzeForm({ id, rows = 5 }: { id: string; rows?: number }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // Pending only while the navigation runs, so the button is ready again if you come back.
+  const [submitting, startOpening] = useTransition();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,13 +37,12 @@ export function AnalyzeForm({ id, rows = 5 }: { id: string; rows?: number }) {
       textareaRef.current?.focus();
       return;
     }
-    setSubmitting(true);
     try {
       window.sessionStorage.setItem(PREFILL_KEY, value);
     } catch {
       // Storage can be blocked; the workspace still opens.
     }
-    router.push("/workspace");
+    startOpening(() => router.push("/workspace", { transitionTypes: TO_WORKSPACE }));
   };
 
   const useSample = () => {

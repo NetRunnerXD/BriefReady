@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/landing/Wordmark";
 import { NAV_LINKS } from "@/components/landing/nav-links";
+import { TO_WORKSPACE } from "@/lib/view-transitions";
 
 export function LandingFooter() {
   return (
@@ -16,7 +17,7 @@ export function LandingFooter() {
               {l.label}
             </a>
           ))}
-          <Link href="/workspace" className="text-graphite hover:text-ink">
+          <Link href="/workspace" transitionTypes={TO_WORKSPACE} className="text-graphite hover:text-ink">
             Workspace
           </Link>
         </nav>

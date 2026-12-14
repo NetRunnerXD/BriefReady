@@ -768,3 +768,44 @@ html.dark {
 @media (prefers-reduced-motion: reduce) {
   .agent-stage *, .agent-stage *::before { animation: none !important; transition: none !important; }
 }
+
+
+/* ---------- Landing to workspace ----------
+   The workspace grows as a circle from where you pressed (--vt-x/--vt-y, set by
+   LandingEffects) and settles into place, while the landing page sinks back. */
+@keyframes vt-reveal {
+  from { clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 50%)); }
+  to { clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 50%)); }
+}
+@keyframes vt-settle {
+  from { scale: 1.06; filter: saturate(1.4) brightness(1.08); }
+  to { scale: 1; filter: none; }
+}
+@keyframes vt-recede {
+  to { scale: 0.92; filter: blur(6px) brightness(0.45); opacity: 0.6; }
+}
+::view-transition-old(.landing-out) {
+  animation: vt-recede 720ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  transform-origin: var(--vt-page-x, 50%) var(--vt-page-y, 0);
+}
+::view-transition-new(.workspace-in) {
+  animation:
+    vt-reveal 720ms cubic-bezier(0.76, 0, 0.24, 1) both,
+    vt-settle 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: var(--vt-x, 50%) var(--vt-y, 50%);
+}
+/* The page background stays put, so only the two pages move. */
+html:active-view-transition-type(to-workspace)::view-transition-old(root),
+html:active-view-transition-type(to-workspace)::view-transition-new(root) {
+  animation: none;
+}
+html:active-view-transition-type(to-workspace)::view-transition {
+  background: var(--hero-deep, #071a3d);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.landing-out),
+  ::view-transition-new(.workspace-in) {
+    animation: none;
+  }
+}

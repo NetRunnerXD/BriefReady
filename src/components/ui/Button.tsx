@@ -56,14 +56,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 interface ButtonLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
+  /** Animation hints for the navigation, see src/lib/view-transitions.ts. */
+  transitionTypes?: string[];
   href: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
 }
 
-export function ButtonLink({ href, variant = "primary", size = "md", className, children, ...rest }: ButtonLinkProps) {
+export function ButtonLink({ href, variant = "primary", size = "md", className, children, transitionTypes, ...rest }: ButtonLinkProps) {
   return (
-    <Link href={href} className={buttonClasses(variant, size, className)} {...rest}>
+    <Link href={href} transitionTypes={transitionTypes} className={buttonClasses(variant, size, className)} {...rest}>
       {children}
     </Link>
   );

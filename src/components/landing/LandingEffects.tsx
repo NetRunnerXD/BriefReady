@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { rememberRevealOrigin } from "@/lib/view-transitions";
 
 /**
  * Page-wide motion for the landing page, in one place so sections can stay
@@ -16,6 +17,24 @@ import { useEffect, useRef } from "react";
  */
 export function LandingEffects() {
   const barRef = useRef<HTMLDivElement>(null);
+
+  // The workspace opens as a circle growing from the last place you pressed.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => rememberRevealOrigin(e.clientX, e.clientY);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const el = document.activeElement;
+      if (!(el instanceof HTMLElement)) return;
+      const r = el.getBoundingClientRect();
+      rememberRevealOrigin(r.left + r.width / 2, r.top + r.height / 2);
+    };
+    document.addEventListener("pointerdown", onDown, { passive: true });
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

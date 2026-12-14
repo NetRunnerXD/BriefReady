@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import { LandingNavbar } from "@/components/landing/LandingNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { AgentSection } from "@/components/landing/AgentSection";
@@ -12,6 +13,8 @@ import { LandingEffects } from "@/components/landing/LandingEffects";
 
 export default function LandingPage() {
   return (
+    // Sinks back while the workspace opens over it (see the to-workspace rules in globals.css).
+    <ViewTransition exit={{ "to-workspace": "landing-out", default: "none" }} default="none">
     <div className="flex min-h-screen flex-col bg-paper text-ink">
       <a
         href="#main"
@@ -33,5 +36,6 @@ export default function LandingPage() {
       </main>
       <LandingFooter />
     </div>
+    </ViewTransition>
   );
 }
